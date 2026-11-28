@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+permissions: {}
+
+jobs:
+  pr-title:
+    if: github.event_name == 'pull_request'
+    permissions:
+      pull-requests: read
+    uses: eu-joao/devops/.github/workflows/ci-pr-title.yml@main
+
+  commitlint:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: eu-joao/devops/.github/workflows/ci-commitlint.yml@main
+
+  markdownlint:
+    permissions:
+      contents: read
+    uses: eu-joao/devops/.github/workflows/ci-markdownlint.yml@main
