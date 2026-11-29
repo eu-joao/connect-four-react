@@ -1,5 +1,30 @@
 # Contribuindo
 
+## Estratégia de branches
+
+Adotamos Trunk-Based Development:
+
+- `main` é a única branch permanente e deve permanecer funcional.
+- Crie branches curtas e descritivas para cada alteração, sempre a partir de `main`, sem exigir número de issue.
+- Use prefixos como `feat/`, `fix/`, `refactor/`, `test/`, `docs/` e `chore/`.
+- Abra PRs diretamente para `main` e aguarde os checks e a revisão humana antes do merge.
+- Faça merge assim que a alteração estiver pronta e exclua a branch após o merge.
+- Evite branches de integração ou desenvolvimento de longa duração.
+- Use tags para marcar versões, quando necessário.
+
+## Commits
+
+Use Conventional Commits, em português e no imperativo. Tipos comuns: `feat`, `fix`, `docs`, `refactor`, `test` e `chore`.
+
+## Pull requests
+
+Direcione os PRs para `main`. Descreva objetivamente o que mudou e informe a issue relacionada quando existir. Use o template do repositório.
+
+- Cada PR deve tratar de uma alteração coesa e revisável.
+- Mantenha o diff limitado ao necessário para atender ao escopo da issue ou solicitação.
+- Não inclua reformatações, reorganizações ou melhorias não relacionadas sem necessidade explícita.
+- Não faça merge sem revisão humana.
+
 ## Triagem de issues
 
 Use a matriz de Eisenhower para avaliar a importância e a urgência de cada issue. Atribua um único label de prioridade:
