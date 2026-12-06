@@ -51,7 +51,7 @@ Depois: "O login falha quando a senha tem acentos."
 
 Antes:
 
-```
+```text
 Definir metodologia de custos e precificação para o acesso mensal
 
 - plano.md: Nova seção 3.6 completa com 7 subseções e 7 tabelas
@@ -64,7 +64,7 @@ Critérios de aceite atendidos:
 
 Depois:
 
-```
+```text
 docs: define o preço do plano mensal
 
 O plano mensal não tinha uma regra de preço. A seção 3.6 define três
