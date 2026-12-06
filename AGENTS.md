@@ -8,6 +8,7 @@
 - Não publique alterações, crie commits, faça push ou abra PR sem solicitação explícita do usuário.
 
 ## Escrita
+
 - A primeira frase responde ou diz o problema.
 - Frases completas e curtas; cada uma traz algo novo.
 - Palavras comuns; sem siglas inventadas.
