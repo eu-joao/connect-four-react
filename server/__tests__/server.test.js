@@ -241,4 +241,105 @@ describe('Servidor Socket.IO', () => {
       closePair({ host, guest })
     }
   })
+
+  it('recusa revanche antes do fim da partida', async () => {
+    const { host, guest } = await createRoomPair()
+
+    try {
+      const response = await emit(host, 'request-rematch')
+
+      expect(response.success).toBe(false)
+      expect(response.error).toBe('Partida em andamento')
+    } finally {
+      closePair({ host, guest })
+    }
+  })
+
+  it('preserva o placar e troca as cores na revanche', async () => {
+    const { host, guest } = await createRoomPair()
+
+    try {
+      const moves = [
+        [host, 0], [guest, 0],
+        [host, 1], [guest, 1],
+        [host, 2], [guest, 2],
+      ]
+
+      for (const [socket, col] of moves) {
+        const response = await emit(socket, 'make-move', { col })
+        expect(response.success).toBe(true)
+      }
+
+      const final = await emit(host, 'make-move', { col: 3 })
+      expect(final.state.winner).toBe('red')
+      expect(final.state.scores).toEqual({ red: 1, blue: 0 })
+
+      const rematchRequested = waitEvent(guest, 'rematch-requested')
+      const hostRequest = await emit(host, 'request-rematch')
+
+      expect(hostRequest.success).toBe(true)
+      expect(await rematchRequested).toEqual({ from: 'red' })
+
+      const hostColor = waitEvent(host, 'color-changed')
+      const guestColor = waitEvent(guest, 'color-changed')
+      const hostStarted = waitEvent(host, 'rematch-started')
+      const guestStarted = waitEvent(guest, 'rematch-started')
+
+      const guestRequest = await emit(guest, 'request-rematch')
+      expect(guestRequest.success).toBe(true)
+
+      expect(await hostColor).toEqual({ color: 'blue' })
+      expect(await guestColor).toEqual({ color: 'red' })
+
+      const hostState = (await hostStarted).state
+      const guestState = (await guestStarted).state
+
+      expect(hostState.scores).toEqual({ red: 1, blue: 0 })
+      expect(guestState.scores).toEqual({ red: 1, blue: 0 })
+      expect(hostState.currentPlayer).toBe('red')
+      expect(hostState.board.flat().every(cell => cell === null)).toBe(true)
+
+      const outOfTurn = await emit(host, 'make-move', { col: 0 })
+      expect(outOfTurn.success).toBe(false)
+      expect(outOfTurn.error).toBe('Não é sua vez')
+
+      const redMove = await emit(guest, 'make-move', { col: 0 })
+      expect(redMove.success).toBe(true)
+      expect(redMove.state.board[5][0]).toBe('red')
+      expect(redMove.state.currentPlayer).toBe('blue')
+    } finally {
+      closePair({ host, guest })
+    }
+  })
+
+  it('incrementa o placar uma vez quando um jogador desiste', async () => {
+    const { host, guest, code } = await createRoomPair()
+
+    try {
+      const stateUpdate = waitEvent(guest, 'state-update')
+      const gameEnded = waitEvent(host, 'game-ended')
+
+      const forfeit = await emit(host, 'forfeit')
+      expect(forfeit.success).toBe(true)
+
+      const update = await stateUpdate
+      expect(update.state.winner).toBe('blue')
+      expect(update.state.scores).toEqual({ red: 0, blue: 1 })
+      expect(await gameEnded).toEqual({ reason: 'forfeit', winner: 'blue' })
+
+      const second = await emit(host, 'forfeit')
+      expect(second.success).toBe(false)
+      expect(second.error).toBe('Partida já terminou')
+
+      const opponent = await emit(guest, 'forfeit')
+      expect(opponent.success).toBe(false)
+      expect(opponent.error).toBe('Partida já terminou')
+
+      const state = await emit(host, 'reconnect-room', { code })
+      expect(state.success).toBe(true)
+      expect(state.state.scores).toEqual({ red: 0, blue: 1 })
+    } finally {
+      closePair({ host, guest })
+    }
+  })
 })
