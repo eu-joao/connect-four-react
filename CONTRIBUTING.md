@@ -34,4 +34,4 @@ Use a matriz de Eisenhower para avaliar a importância e a urgência de cada iss
 - `P3` (`#4180FF`) — Q3: urgente, mas não importante; delegar.
 - `P4` (`#999999`) — Q4: nem importante nem urgente; reconsiderar ou eliminar.
 
-Combine o label de prioridade com os labels de tipo pertinentes, como `bug`, `feature` ou `documentation`.
+Combine o label de prioridade com os labels de tipo disponíveis no repositório, como `bug`, `enhancement` ou `documentation`. Não invente labels que não existam.
