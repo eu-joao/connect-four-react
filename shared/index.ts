@@ -7,7 +7,7 @@
  * Usado tanto pelo cliente (React) quanto pelo servidor (Node/Socket.IO)
  */
 
-// Tipos
+// Tipos do motor
 export type {
   Player,
   Cell,
@@ -56,3 +56,40 @@ export {
   forfeit,
   resetRematchRequest
 } from './game'
+
+// Protocolo de rede (Socket.IO)
+export type {
+  // Requests
+  CreateRoomRequest,
+  JoinRoomRequest,
+  MakeMoveRequest,
+  RequestRematchRequest,
+  ForfeitRequest,
+  ReconnectRoomRequest,
+  ClientToServerRequest,
+  // Responses
+  BaseResponse,
+  CreateRoomResponse,
+  JoinRoomResponse,
+  MakeMoveResponse,
+  RequestRematchResponse,
+  ForfeitResponse,
+  ReconnectRoomResponse,
+  ServerToClientResponse,
+  // Broadcast events
+  StateUpdateEvent,
+  PlayerJoinedEvent,
+  PlayerDisconnectedEvent,
+  RematchRequestedEvent,
+  RematchStartedEvent,
+  ColorChangedEvent,
+  GameEndedEvent,
+  ServerBroadcastEvent,
+  // Socket.IO typed events
+  ClientToServerEvents,
+  ServerToClientEvents,
+  SocketData,
+  // Server room types
+  Room,
+  ServerState
+} from './protocol'
