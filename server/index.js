@@ -157,22 +157,24 @@ export function createGameServer() {
       if (!room) {
         return callback({ success: false, error: 'Sala não encontrada' })
       }
-      if (room.players.blue !== null) {
+      if (room.sockets.blue !== null) {
         return callback({ success: false, error: 'Sala cheia' })
       }
 
       room.players.blue = socket.id
       room.sockets.blue = socket.id
-      socket.join(code)
-      socket.data.roomCode = code
+      socket.join(room.code)
+      socket.data.roomCode = room.code
       socket.data.color = 'blue'
 
-      console.log(`Jogador entrou na sala ${code}: ${socket.id} (blue)`)
+      console.log(`Jogador entrou na sala ${room.code}: ${socket.id} (blue)`)
 
       // Notifica o anfitrião que o convidado entrou
-      io.to(room.sockets.red).emit('player-joined', { color: 'blue' })
+      if (room.sockets.red) {
+        io.to(room.sockets.red).emit('player-joined', { color: 'blue' })
+      }
 
-      callback({ success: true, code, color: 'blue', state: room.state })
+      callback({ success: true, code: room.code, color: 'blue', state: room.state })
     })
 
     // Jogada
@@ -303,30 +305,36 @@ export function createGameServer() {
       callback({ success: true })
     })
 
-    // Reconexão - jogador retorna à sala
+    // Reconexão ou entrada pelo link da sala
     socket.on('reconnect-room', ({ code }, callback) => {
       const room = rooms.get(code?.toUpperCase())
       if (!room) {
         return callback({ success: false, error: 'Sala não encontrada' })
       }
 
-      // Verifica se o socket pertence a um jogador da sala
+      // Mantém a cor de quem já está na sala
       let color = null
       if (room.sockets.red === socket.id) color = 'red'
       else if (room.sockets.blue === socket.id) color = 'blue'
 
+      // Ocupa uma vaga deixada por um jogador que caiu
       if (!color) {
-        // Tenta identificar por socket anterior (simplificado)
-        // Em produção usaria token persistente
-        return callback({ success: false, error: 'Não autorizado' })
+        if (room.sockets.red === null) color = 'red'
+        else if (room.sockets.blue === null) color = 'blue'
       }
 
-      socket.join(code)
-      socket.data.roomCode = code
+      if (!color) {
+        return callback({ success: false, error: 'Sala cheia' })
+      }
+
+      room.players[color] = socket.id
+      room.sockets[color] = socket.id
+      socket.join(room.code)
+      socket.data.roomCode = room.code
       socket.data.color = color
 
-      console.log(`Jogador reconectou na sala ${code}: ${socket.id} (${color})`)
-      callback({ success: true, code, color, state: room.state })
+      console.log(`Jogador conectou na sala ${room.code}: ${socket.id} (${color})`)
+      callback({ success: true, code: room.code, color, state: room.state })
     })
 
     // Desconexão
@@ -341,6 +349,13 @@ export function createGameServer() {
           if (otherSocketId) {
             io.to(otherSocketId).emit('player-disconnected', { color })
           }
+
+          // Libera a vaga para uma nova conexão
+          if (room.sockets[color] === socket.id) {
+            room.players[color] = null
+            room.sockets[color] = null
+          }
+
           console.log(`Jogador desconectou da sala ${roomCode}: ${socket.id} (${color})`)
         }
       }
