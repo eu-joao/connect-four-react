@@ -64,6 +64,8 @@ export function makeMove(state: GameState, col: number, player: Player): MoveRes
     winner: null,
     winningLine: null,
     isDraw: false,
+    scores: { ...state.scores },
+    rematchRequested: { ...state.rematchRequested },
   }
 
   const winningLine = checkWin(newBoard, row, col, player)
@@ -87,7 +89,11 @@ export function makeMove(state: GameState, col: number, player: Player): MoveRes
  * Solicita revanche
  * Retorna true se ambos pediram e o jogo deve reiniciar
  */
-export function requestRematch(state: GameState, player: Player): { state: GameState; shouldRestart: boolean } {
+export function requestRematch(state: GameState, player: Player): { state: GameState; shouldRestart: boolean; error?: string } {
+  if (!state.winner && !state.isDraw) {
+    return { state, shouldRestart: false, error: 'Partida em andamento' }
+  }
+
   const newState = {
     ...state,
     rematchRequested: {
@@ -109,6 +115,10 @@ export function requestRematch(state: GameState, player: Player): { state: GameS
  * Processa desistência (forfeit)
  */
 export function forfeit(state: GameState, player: Player): GameState {
+  if (state.winner || state.isDraw) {
+    return state
+  }
+
   const winner = otherPlayer(player)
   return {
     ...state,
