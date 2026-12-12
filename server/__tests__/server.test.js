@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createServer } from 'http'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { io as ClientIO } from 'socket.io-client'
-import { createGameServer } from '../index.js'
+import { createGameServer, startServer } from '../index.js'
 
 let httpServer
 let io
@@ -657,6 +658,27 @@ describe('Servidor Socket.IO', () => {
       closePair({ host, guest })
       extra.disconnect()
       clients.delete(extra)
+    }
+  })
+
+  it('avisa em linguagem simples quando a porta já está em uso', async () => {
+    const occupier = createServer()
+    await new Promise(resolve => occupier.listen(0, '127.0.0.1', resolve))
+    const port = occupier.address().port
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {})
+
+    try {
+      startServer(port)
+      await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(1))
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining(`a porta ${port} já está em uso`)
+      )
+    } finally {
+      errorSpy.mockRestore()
+      exitSpy.mockRestore()
+      await new Promise(resolve => occupier.close(resolve))
     }
   })
 })
