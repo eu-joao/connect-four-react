@@ -16,16 +16,21 @@ import type {
   MakeMoveResponse,
   RequestRematchResponse,
   ForfeitResponse,
+  LeaveRoomResponse,
+  ClaimWinResponse,
   ReconnectRoomResponse,
   StateUpdateEvent,
   PlayerJoinedEvent,
   PlayerDisconnectedEvent,
+  GamePausedEvent,
+  GameResumedEvent,
   RematchRequestedEvent,
   RematchStartedEvent,
   ColorChangedEvent,
   GameEndedEvent
 } from '@shared/protocol'
 import type { GameState } from '@shared/types'
+import type { Player } from '@shared/types'
 
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 
@@ -40,13 +45,16 @@ interface SocketContextValue {
   isHost: boolean
   gameState: GameState | null
   opponentConnected: boolean
+  paused: boolean
+  disconnectedColor: Player | null
   createRoom: () => Promise<CreateRoomResponse>
   joinRoom: (code: string) => Promise<JoinRoomResponse>
   makeMove: (col: number) => Promise<MakeMoveResponse>
   requestRematch: () => Promise<RequestRematchResponse>
   forfeit: () => Promise<ForfeitResponse>
+  claimWin: () => Promise<ClaimWinResponse>
   reconnectRoom: (code: string) => Promise<ReconnectRoomResponse>
-  disconnect: () => void
+  leaveRoom: () => Promise<LeaveRoomResponse>
 }
 
 const SocketContext = createContext<SocketContextValue | null>(null)
@@ -62,6 +70,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [isHost, setIsHost] = useState(false)
   const [gameState, setGameState] = useState<GameState | null>(null)
   const [opponentConnected, setOpponentConnected] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [disconnectedColor, setDisconnectedColor] = useState<Player | null>(null)
   
   const socketRef = useRef<TypedSocket | null>(null)
   const reconnectCodeRef = useRef<string | null>(null)
@@ -94,6 +104,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
             setIsHost(response.color === 'red')
             setGameState(response.state ?? null)
             setOpponentConnected(response.opponentConnected ?? false)
+            setPaused(response.paused ?? false)
+            setDisconnectedColor(response.disconnectedColor ?? null)
           } else {
             reconnectCodeRef.current = null
           }
@@ -128,7 +140,21 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     newSocket.on('player-disconnected', ({ color: playerColor }: PlayerDisconnectedEvent) => {
       console.log('Jogador desconectou:', playerColor)
       setOpponentConnected(false)
+      setDisconnectedColor(playerColor)
       setError(`O jogador ${playerColor === 'red' ? 'vermelho' : 'azul'} desconectou. Aguardando reconexão...`)
+    })
+
+    newSocket.on('game-paused', ({ color: playerColor }: GamePausedEvent) => {
+      setPaused(true)
+      setDisconnectedColor(playerColor)
+    })
+
+    newSocket.on('game-resumed', ({ color: playerColor }: GameResumedEvent) => {
+      console.log('Partida retomada após reconexão:', playerColor)
+      setPaused(false)
+      setDisconnectedColor(null)
+      setOpponentConnected(true)
+      setError(null)
     })
 
     newSocket.on('rematch-requested', ({ from }: RematchRequestedEvent) => {
@@ -149,6 +175,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     newSocket.on('game-ended', ({ reason, winner }: GameEndedEvent) => {
       console.log('Jogo terminou:', reason, winner)
+      setPaused(false)
     })
 
     return () => {
@@ -158,6 +185,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       newSocket.off('state-update')
       newSocket.off('player-joined')
       newSocket.off('player-disconnected')
+      newSocket.off('game-paused')
+      newSocket.off('game-resumed')
       newSocket.off('rematch-requested')
       newSocket.off('rematch-started')
       newSocket.off('color-changed')
@@ -180,6 +209,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setIsHost(true)
           setGameState(response.state ?? null)
           setOpponentConnected(response.opponentConnected ?? false)
+          setPaused(response.paused ?? false)
+          setDisconnectedColor(response.disconnectedColor ?? null)
           reconnectCodeRef.current = response.code ?? null
         } else {
           setError(response.error ?? 'Erro ao criar sala')
@@ -202,6 +233,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setIsHost(false)
           setGameState(response.state ?? null)
           setOpponentConnected(response.opponentConnected ?? false)
+          setPaused(response.paused ?? false)
+          setDisconnectedColor(response.disconnectedColor ?? null)
           reconnectCodeRef.current = response.code ?? null
         } else {
           setError(response.error ?? 'Erro ao entrar na sala')
@@ -247,6 +280,18 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const claimWin = useCallback((): Promise<ClaimWinResponse> => {
+    return new Promise((resolve) => {
+      if (!socketRef.current) {
+        resolve({ success: false, error: 'Não conectado', type: 'claim-win-response' })
+        return
+      }
+      socketRef.current.emit('claim-win', (response: ClaimWinResponse) => {
+        resolve(response)
+      })
+    })
+  }, [])
+
   const reconnectRoom = useCallback((code: string): Promise<ReconnectRoomResponse> => {
     return new Promise((resolve) => {
       if (!socketRef.current) {
@@ -260,6 +305,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setIsHost(response.color === 'red')
           setGameState(response.state ?? null)
           setOpponentConnected(response.opponentConnected ?? false)
+          setPaused(response.paused ?? false)
+          setDisconnectedColor(response.disconnectedColor ?? null)
           reconnectCodeRef.current = response.code ?? null
         } else {
           setError(response.error ?? 'Erro ao reconectar')
@@ -269,20 +316,49 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const disconnect = useCallback(() => {
-    if (socketRef.current) {
-      socketRef.current.disconnect()
-      socketRef.current = null
-    }
-    setSocket(null)
-    setStatus('disconnected')
-    setRoomCode(null)
-    setColor(null)
-    setIsHost(false)
-    setGameState(null)
-    setOpponentConnected(false)
-    reconnectCodeRef.current = null
-    setError(null)
+  const leaveRoom = useCallback((): Promise<LeaveRoomResponse> => {
+    return new Promise((resolve) => {
+      const currentSocket = socketRef.current
+      if (!currentSocket) {
+        resolve({ success: false, error: 'Não conectado', type: 'leave-room-response' })
+        return
+      }
+
+      setRoomCode(null)
+      setColor(null)
+      setIsHost(false)
+      setGameState(null)
+      setOpponentConnected(false)
+      setPaused(false)
+      setDisconnectedColor(null)
+      reconnectCodeRef.current = null
+      setError(null)
+
+      let completed = false
+      const reconnectSocket = () => {
+        if (completed) return
+        completed = true
+        currentSocket.disconnect()
+        currentSocket.connect()
+        resolve({ success: true, type: 'leave-room-response' })
+      }
+
+      const timeout = setTimeout(reconnectSocket, 1000)
+      currentSocket.emit('leave-room', { type: 'leave-room' }, (response: LeaveRoomResponse) => {
+        if (completed) return
+
+        clearTimeout(timeout)
+        completed = true
+        if (response.success) {
+          resolve(response)
+        } else {
+          setError(response.error ?? 'Não foi possível sair da sala')
+          currentSocket.disconnect()
+          currentSocket.connect()
+          resolve(response)
+        }
+      })
+    })
   }, [])
 
   const value: SocketContextValue = {
@@ -294,13 +370,16 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     isHost,
     gameState,
     opponentConnected,
+    paused,
+    disconnectedColor,
     createRoom,
     joinRoom,
     makeMove,
     requestRematch,
     forfeit,
+    claimWin,
     reconnectRoom,
-    disconnect,
+    leaveRoom,
   }
 
   return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>

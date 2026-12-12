@@ -4,6 +4,7 @@ import { createGameServer } from '../index.js'
 
 let httpServer
 let io
+let rooms
 let baseUrl
 const clients = new Set()
 
@@ -16,6 +17,7 @@ beforeAll(async () => {
   const server = createGameServer()
   httpServer = server.httpServer
   io = server.io
+  rooms = server.rooms
 
   await new Promise(resolve => httpServer.listen(0, '127.0.0.1', resolve))
   const address = httpServer.address()
@@ -41,6 +43,14 @@ function emit(socket, event, payload) {
     if (payload === undefined) socket.emit(event, resolve)
     else socket.emit(event, payload, resolve)
   })
+}
+
+async function waitForDisconnectedPlayer(code, color) {
+  const deadline = Date.now() + 2000
+  while (rooms.get(code)?.sockets[color] !== null && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  expect(rooms.get(code)?.sockets[color]).toBeNull()
 }
 
 function waitEvent(socket, event, timeout = 2000) {
@@ -474,22 +484,38 @@ describe('Servidor Socket.IO', () => {
       expect(first.success).toBe(true)
 
       const disconnected = waitEvent(host, 'player-disconnected')
+      const paused = waitEvent(host, 'game-paused')
       guest.disconnect()
       expect(await disconnected).toEqual({ color: 'blue' })
+      expect(await paused).toEqual({ color: 'blue' })
+
+      const pausedState = await emit(host, 'reconnect-room', { code })
+      expect(pausedState.paused).toBe(true)
+      expect(pausedState.disconnectedColor).toBe('blue')
+      expect(pausedState.state.board[5][0]).toBe('red')
+      const blockedMove = await emit(host, 'make-move', { col: 1 })
+      expect(blockedMove.success).toBe(false)
+      const blockedForfeit = await emit(host, 'forfeit')
+      expect(blockedForfeit.success).toBe(false)
+      const blockedRematch = await emit(host, 'request-rematch')
+      expect(blockedRematch.success).toBe(false)
 
       reconnectedGuest = await connect()
       const hostPlayerJoined = waitEvent(host, 'player-joined')
       const guestPlayerJoined = waitEvent(reconnectedGuest, 'player-joined')
+      const hostGameResumed = waitEvent(host, 'game-resumed')
       const reconnected = await emit(reconnectedGuest, 'reconnect-room', { code: code.toLowerCase() })
 
       expect(reconnected.success).toBe(true)
       expect(reconnected.code).toBe(code)
       expect(reconnected.color).toBe('blue')
       expect(reconnected.opponentConnected).toBe(true)
+      expect(reconnected.paused).toBe(false)
       expect(reconnected.state.board[5][0]).toBe('red')
       expect(reconnected.state.currentPlayer).toBe('blue')
       const joinedEvents = await Promise.all([hostPlayerJoined, guestPlayerJoined])
       expect(joinedEvents).toEqual([{ color: 'blue' }, { color: 'blue' }])
+      expect(await hostGameResumed).toEqual({ color: 'blue' })
 
       const move = await emit(reconnectedGuest, 'make-move', { col: 1 })
       expect(move.success).toBe(true)
@@ -501,6 +527,89 @@ describe('Servidor Socket.IO', () => {
         reconnectedGuest.disconnect()
         clients.delete(reconnectedGuest)
       }
+    }
+  })
+
+  it('permite reivindicar vitória quando o adversário desconecta', async () => {
+    const { host, guest, code } = await createRoomPair()
+
+    try {
+      const prematureClaim = await emit(host, 'claim-win')
+      expect(prematureClaim.success).toBe(false)
+
+      const disconnected = waitEvent(host, 'game-paused')
+      guest.disconnect()
+      expect(await disconnected).toEqual({ color: 'blue' })
+
+      const ended = waitEvent(host, 'game-ended')
+      const response = await emit(host, 'claim-win')
+      expect(response.success).toBe(true)
+      expect(await ended).toEqual({ reason: 'disconnect', winner: 'red' })
+
+      const finalState = await emit(host, 'reconnect-room', { code })
+      expect(finalState.state.winner).toBe('red')
+      expect(finalState.state.scores.red).toBe(1)
+      expect(finalState.paused).toBe(false)
+
+      const repeatedClaim = await emit(host, 'claim-win')
+      expect(repeatedClaim.success).toBe(false)
+      expect(repeatedClaim.error).toBe('Partida já terminou')
+    } finally {
+      closePair({ host, guest })
+    }
+  })
+
+  it('sai da sala sem desconectar o socket e permite criar outra sala', async () => {
+    const { host, guest, code } = await createRoomPair()
+
+    try {
+      await emit(host, 'make-move', { col: 0 })
+      const disconnected = waitEvent(guest, 'player-disconnected')
+      const paused = waitEvent(guest, 'game-paused')
+      const left = await emit(host, 'leave-room', { type: 'leave-room' })
+
+      expect(left).toEqual({ success: true, type: 'leave-room-response' })
+      expect(host.connected).toBe(true)
+      expect(await disconnected).toEqual({ color: 'red' })
+      expect(await paused).toEqual({ color: 'red' })
+      expect(rooms.get(code).sockets.red).toBeNull()
+      expect(io.sockets.adapter.rooms.get(code)?.has(host.id)).toBe(false)
+
+      const nextRoom = await emit(host, 'create-room')
+      expect(nextRoom.success).toBe(true)
+      expect(nextRoom.code).not.toBe(code)
+      expect(host.connected).toBe(true)
+    } finally {
+      closePair({ host, guest })
+    }
+  })
+
+  it('não permite reivindicar vitória se apenas o próprio jogador desconectou', async () => {
+    const host = await connect()
+    let reconnectedHost
+    let code
+
+    try {
+      const created = await emit(host, 'create-room')
+      code = created.code
+      host.disconnect()
+      await waitForDisconnectedPlayer(code, 'red')
+
+      reconnectedHost = await connect()
+      const reconnected = await emit(reconnectedHost, 'reconnect-room', { code })
+      expect(reconnected.success).toBe(true)
+      expect(reconnected.paused).toBe(true)
+      expect(reconnected.disconnectedColor).toBe('red')
+
+      const claim = await emit(reconnectedHost, 'claim-win')
+      expect(claim.success).toBe(false)
+      expect(claim.error).toBe('O adversário ainda não desconectou')
+    } finally {
+      if (reconnectedHost) {
+        reconnectedHost.disconnect()
+        clients.delete(reconnectedHost)
+      }
+      clients.delete(host)
     }
   })
 

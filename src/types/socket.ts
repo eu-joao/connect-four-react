@@ -7,6 +7,7 @@ import type {
   MakeMoveResponse,
   RequestRematchResponse,
   ForfeitResponse,
+  LeaveRoomResponse,
   ReconnectRoomResponse,
 } from '../../shared/protocol'
 import type { GameState } from '../../shared/types'
@@ -28,6 +29,6 @@ export interface SocketContextValue {
   makeMove: (col: number) => Promise<MakeMoveResponse>
   requestRematch: () => Promise<RequestRematchResponse>
   forfeit: () => Promise<ForfeitResponse>
+  leaveRoom: () => Promise<LeaveRoomResponse>
   reconnectRoom: (code: string) => Promise<ReconnectRoomResponse>
-  disconnect: () => void
 }

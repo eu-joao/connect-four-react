@@ -38,6 +38,16 @@ export interface ForfeitRequest {
   type: 'forfeit'
 }
 
+/** Sai da sala e volta ao menu */
+export interface LeaveRoomRequest {
+  type: 'leave-room'
+}
+
+/** Encerra a partida e vence por desconexão do adversário */
+export interface ClaimWinRequest {
+  type: 'claim-win'
+}
+
 /** Reconecta a uma sala após queda */
 export interface ReconnectRoomRequest {
   type: 'reconnect-room'
@@ -51,6 +61,8 @@ export type ClientToServerRequest =
   | MakeMoveRequest
   | RequestRematchRequest
   | ForfeitRequest
+  | LeaveRoomRequest
+  | ClaimWinRequest
   | ReconnectRoomRequest
 
 // ============================================
@@ -70,6 +82,8 @@ export interface CreateRoomResponse extends BaseResponse {
   color?: Player
   state?: GameState
   opponentConnected?: boolean
+  paused?: boolean
+  disconnectedColor?: Player | null
 }
 
 /** Resposta de entrada na sala */
@@ -79,6 +93,8 @@ export interface JoinRoomResponse extends BaseResponse {
   color?: Player
   state?: GameState
   opponentConnected?: boolean
+  paused?: boolean
+  disconnectedColor?: Player | null
 }
 
 /** Resposta de jogada */
@@ -98,6 +114,16 @@ export interface ForfeitResponse extends BaseResponse {
   type: 'forfeit-response'
 }
 
+/** Resposta à saída da sala */
+export interface LeaveRoomResponse extends BaseResponse {
+  type: 'leave-room-response'
+}
+
+/** Resposta para reivindicar vitória após desconexão */
+export interface ClaimWinResponse extends BaseResponse {
+  type: 'claim-win-response'
+}
+
 /** Resposta de reconexão */
 export interface ReconnectRoomResponse extends BaseResponse {
   type: 'reconnect-room-response'
@@ -105,6 +131,8 @@ export interface ReconnectRoomResponse extends BaseResponse {
   color?: Player
   state?: GameState
   opponentConnected?: boolean
+  paused?: boolean
+  disconnectedColor?: Player | null
 }
 
 /** União de todas as respostas do servidor */
@@ -114,6 +142,8 @@ export type ServerToClientResponse =
   | MakeMoveResponse
   | RequestRematchResponse
   | ForfeitResponse
+  | LeaveRoomResponse
+  | ClaimWinResponse
   | ReconnectRoomResponse
 
 // ============================================
@@ -138,6 +168,18 @@ export interface PlayerDisconnectedEvent {
   color: Player
 }
 
+/** Partida pausada porque um jogador desconectou */
+export interface GamePausedEvent {
+  type: 'game-paused'
+  color: Player
+}
+
+/** Partida retomada após a reconexão */
+export interface GameResumedEvent {
+  type: 'game-resumed'
+  color: Player
+}
+
 /** Outro jogador pediu revanche */
 export interface RematchRequestedEvent {
   type: 'rematch-requested'
@@ -159,7 +201,7 @@ export interface ColorChangedEvent {
 /** Partida terminou */
 export interface GameEndedEvent {
   type: 'game-ended'
-  reason: 'win' | 'draw' | 'forfeit'
+  reason: 'win' | 'draw' | 'forfeit' | 'disconnect'
   winner?: Player
 }
 
@@ -168,6 +210,8 @@ export type ServerBroadcastEvent =
   | StateUpdateEvent
   | PlayerJoinedEvent
   | PlayerDisconnectedEvent
+  | GamePausedEvent
+  | GameResumedEvent
   | RematchRequestedEvent
   | RematchStartedEvent
   | ColorChangedEvent
@@ -184,6 +228,8 @@ export interface ClientToServerEvents {
   'make-move': (data: MakeMoveRequest, callback: (response: MakeMoveResponse) => void) => void
   'request-rematch': (callback: (response: RequestRematchResponse) => void) => void
   'forfeit': (callback: (response: ForfeitResponse) => void) => void
+  'leave-room': (data: LeaveRoomRequest, callback: (response: LeaveRoomResponse) => void) => void
+  'claim-win': (callback: (response: ClaimWinResponse) => void) => void
   'reconnect-room': (data: ReconnectRoomRequest, callback: (response: ReconnectRoomResponse) => void) => void
 }
 
@@ -192,6 +238,8 @@ export interface ServerToClientEvents {
   'state-update': (data: StateUpdateEvent) => void
   'player-joined': (data: PlayerJoinedEvent) => void
   'player-disconnected': (data: PlayerDisconnectedEvent) => void
+  'game-paused': (data: GamePausedEvent) => void
+  'game-resumed': (data: GameResumedEvent) => void
   'rematch-requested': (data: RematchRequestedEvent) => void
   'rematch-started': (data: RematchStartedEvent) => void
   'color-changed': (data: ColorChangedEvent) => void
@@ -214,6 +262,8 @@ export interface Room {
   sockets: Record<Player, string | null>
   state: GameState
   createdAt: number
+  paused?: boolean
+  disconnectedColor?: Player | null
 }
 
 export interface ServerState {
