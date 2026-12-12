@@ -106,83 +106,83 @@ As issues pai são de acompanhamento. O trabalho executável fica nas subissues,
 
 ### Fase 0 — Fundação
 
-- [ ] **WEB-01 — Criar a base React com Vite e TypeScript** `P1`
+- [x] **WEB-01 — Criar a base React com Vite e TypeScript** `P1`
   - Entrega: projeto React com Vite, TypeScript estrito, ESLint, Prettier e scripts de desenvolvimento.
   - Aceite: `npm run dev` abre a página inicial; `npm run lint` e `npm run typecheck` passam.
   - Depende: nada.
 
-- [ ] **WEB-02 — Criar o servidor Node com Socket.IO** `P1`
+- [x] **WEB-02 — Criar o servidor Node com Socket.IO** `P1`
   - Entrega: servidor Express com Socket.IO, rota de saúde e script para rodar junto com o cliente.
   - Aceite: o servidor sobe, responde à rota de saúde e imprime os endereços da rede local.
   - Depende: WEB-01.
 
-- [ ] **WEB-03 — Configurar testes automatizados** `P1`
+- [x] **WEB-03 — Configurar testes automatizados** `P1`
   - Entrega: Vitest configurado para o motor e para o servidor, com um teste de exemplo.
   - Aceite: `npm test` executa e passa; a configuração não depende da interface.
   - Depende: WEB-01.
 
 ### Fase 1 — Motor e protocolo
 
-- [ ] **WEB-04 — Implementar o motor de regras** `P1` `enhancement`
+- [x] **WEB-04 — Implementar o motor de regras** `P1` `enhancement`
   - Entrega: funções para criar tabuleiro, soltar ficha, listar jogadas válidas, detectar vitória e detectar empate.
   - Aceite: os casos R1 a R12 passam em testes unitários, incluindo vitória nas quatro direções e vitória na última jogada.
   - Depende: WEB-03.
 
-- [ ] **WEB-05 — Definir os tipos e eventos do protocolo** `P1` `enhancement`
+- [x] **WEB-05 — Definir os tipos e eventos do protocolo** `P1` `enhancement`
   - Entrega: tipos compartilhados para sala, jogador, estado da partida, jogada, revanche e erros.
   - Aceite: cliente e servidor importam os mesmos tipos; não há `any` nas mensagens do protocolo.
   - Depende: WEB-04.
 
 ### Fase 2 — Salas e servidor
 
-- [ ] **WEB-06 — Criar e entrar em sala** `P1` `enhancement`
+- [x] **WEB-06 — Criar e entrar em sala** `P1` `enhancement`
   - Entrega: criação de sala com código curto, entrada do segundo jogador e transmissão do estado.
   - Aceite: o anfitrião recebe um código; o convidado entra com esse código; sala cheia e código inválido mostram erro claro.
   - Depende: WEB-05.
 
-- [ ] **WEB-07 — Validar jogadas no servidor** `P1` `enhancement`
+- [x] **WEB-07 — Validar jogadas no servidor** `P1` `enhancement`
   - Entrega: processamento de jogadas com validação de turno, coluna e estado da partida.
   - Aceite: jogada fora do turno, coluna cheia e coluna inexistente são recusadas; o tabuleiro e o turno só mudam quando a jogada é válida.
   - Depende: WEB-06.
 
-- [ ] **WEB-08 — Detectar fim de partida e atualizar o placar** `P1` `enhancement`
+- [x] **WEB-08 — Detectar fim de partida e atualizar o placar** `P1` `enhancement`
   - Entrega: verificação de vitória e empate após cada jogada, com incremento de placar e envio do resultado aos dois jogadores.
   - Aceite: o vencedor e a linha vencedora aparecem para os dois; o empate não incrementa placar; o placar não conta duas vezes.
   - Depende: WEB-07.
 
-- [ ] **WEB-09 — Implementar revanche com troca de cores** `P1` `enhancement`
+- [x] **WEB-09 — Implementar revanche com troca de cores** `P1` `enhancement`
   - Entrega: pedido de revanche dos dois jogadores, reinício do tabuleiro e troca de cores e de jogador inicial.
   - Aceite: a revanche só começa quando os dois confirmam; o placar continua; a nova partida usa as cores invertidas.
   - Depende: WEB-08.
 
-- [ ] **WEB-10 — Tratar queda, pausa e desistência** `P1` `enhancement`
+- [x] **WEB-10 — Tratar queda, pausa e desistência** `P1` `enhancement`
   - Entrega: identificação do jogador, pausa por desconexão, retorno pelo mesmo link e botão para encerrar por desistência.
   - Aceite: a partida pausa quando alguém cai; o jogador volta e retoma o estado; o adversário consegue encerrar e receber a vitória.
   - Depende: WEB-08.
 
-- [ ] **WEB-11 — Mostrar o endereço da rede e o link da sala** `P1` `enhancement`
+- [x] **WEB-11 — Mostrar o endereço da rede e o link da sala** `P1` `enhancement`
   - Entrega: endereço da rede local no terminal e link com o código da sala na interface.
   - Aceite: o link funciona em outro dispositivo da mesma rede; a cópia funciona também quando a API de área de transferência não está disponível.
   - Depende: WEB-06.
 
 ### Fase 3 — Interface
 
-- [ ] **WEB-12 — Criar a tela inicial e a sala de espera** `P1` `enhancement`
+- [x] **WEB-12 — Criar a tela inicial e a sala de espera** `P1` `enhancement`
   - Entrega: tela para criar sala, entrar com código, aguardar o adversário e compartilhar o link.
   - Aceite: os dois caminhos funcionam; a tela mostra o código e o estado de espera; erros de entrada são visíveis.
   - Depende: WEB-06.
 
-- [ ] **WEB-13 — Construir o tabuleiro e o fluxo de jogadas** `P1` `enhancement`
+- [x] **WEB-13 — Construir o tabuleiro e o fluxo de jogadas** `P1` `enhancement`
   - Entrega: tabuleiro 7x6 responsivo, indicador de turno, seleção de coluna e bloqueio de colunas cheias.
   - Aceite: clicar ou tocar em uma coluna solta a ficha na posição correta; o tabuleiro não aceita jogada fora do turno; funciona em tela pequena.
   - Depende: WEB-07 e WEB-12.
 
-- [ ] **WEB-14 — Mostrar resultado, placar e revanche** `P1` `enhancement`
+- [x] **WEB-14 — Mostrar resultado, placar e revanche** `P1` `enhancement`
   - Entrega: destaque da linha vencedora, aviso de vitória ou empate, placar dos dois jogadores e botão de revanche.
   - Aceite: os dois jogadores veem o mesmo resultado e o mesmo placar; o botão de revanche mostra quando falta a confirmação do outro.
   - Depende: WEB-08 e WEB-13.
 
-- [ ] **WEB-15 — Criar estados de conexão e erro** `P1` `enhancement`
+- [x] **WEB-15 — Criar estados de conexão e erro** `P1` `enhancement`
   - Entrega: aviso de conexão perdida, tentativa de reconexão, mensagem de sala inexistente e erro de servidor indisponível.
   - Aceite: nenhum estado deixa a tela travada; o jogador entende o que aconteceu e o que fazer.
   - Depende: WEB-10 e WEB-13.
@@ -194,7 +194,7 @@ As issues pai são de acompanhamento. O trabalho executável fica nas subissues,
 
 ### Fase 4 — Testes e entrega
 
-- [ ] **WEB-17 — Escrever testes de integração do servidor** `P1`
+- [x] **WEB-17 — Escrever testes de integração do servidor** `P1`
   - Entrega: testes com cliente Socket.IO cobrindo criação, entrada, jogada válida, jogada inválida, vitória, empate, revanche e reconexão.
   - Aceite: os testes rodam sem navegador e passam de forma repetível.
   - Depende: WEB-10.
@@ -209,7 +209,7 @@ As issues pai são de acompanhamento. O trabalho executável fica nas subissues,
   - Aceite: o teste roda em um comando e reproduz o fluxo principal sem intervenção manual.
   - Depende: WEB-15.
 
-- [ ] **WEB-20 — Adicionar a verificação do projeto ao CI** `P1`
+- [x] **WEB-20 — Adicionar a verificação do projeto ao CI** `P1`
   - Entrega: job no GitHub Actions para instalar, verificar tipos, rodar lint, testes e build.
   - Aceite: o job passa em um pull request; o markdownlint existente continua funcionando; nenhum segredo é necessário.
   - Depende: WEB-17.
@@ -219,7 +219,7 @@ As issues pai são de acompanhamento. O trabalho executável fica nas subissues,
   - Aceite: outra pessoa consegue rodar seguindo o README; uma partida completa funciona em dois dispositivos na mesma rede.
   - Depende: WEB-20.
 
-- [ ] **WEB-22 — Gerar QR code para entrar na sala** `P3` `enhancement`
+- [x] **WEB-22 — Gerar QR code para entrar na sala** `P3` `enhancement`
   - Entrega: QR code do link da sala na tela de espera.
   - Aceite: o código abre a sala correta em outro dispositivo.
   - Depende: WEB-11.
