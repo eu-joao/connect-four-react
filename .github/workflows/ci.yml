@@ -12,18 +12,10 @@ jobs:
   quality:
     permissions:
       contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+    uses: eu-joao/devops/.github/workflows/ci-node.yml@main
+    with:
+      package_manager: npm
+      run_typecheck: true
 
   pr-title:
     if: github.event_name == 'pull_request'
