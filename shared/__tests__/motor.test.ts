@@ -164,6 +164,7 @@ describe('Motor de regras - Connect Four', () => {
       expect(result.state?.winner).toBe('red')
       expect(result.state?.winningLine).toHaveLength(4)
       expect(result.state?.scores.red).toBe(1)
+      expect(s.scores.red).toBe(0)
     })
   })
 
@@ -401,15 +402,27 @@ describe('Motor de regras - Connect Four', () => {
   })
 
   describe('Revanche', () => {
+    it('requestRematch deve recusar durante a partida', () => {
+      const result = requestRematch(state, 'red')
+
+      expect(result.shouldRestart).toBe(false)
+      expect(result.error).toBe('Partida em andamento')
+      expect(result.state).toBe(state)
+      expect(result.state.rematchRequested).toEqual({ red: false, blue: false })
+    })
+
     it('requestRematch deve marcar pedido do jogador', () => {
-      const { state: newState, shouldRestart } = requestRematch(state, 'red')
+      const finishedState: GameState = { ...state, winner: 'red' }
+      const { state: newState, shouldRestart } = requestRematch(finishedState, 'red')
+
       expect(newState.rematchRequested.red).toBe(true)
       expect(newState.rematchRequested.blue).toBe(false)
       expect(shouldRestart).toBe(false)
     })
 
     it('requestRematch deve reiniciar quando ambos pedem', () => {
-      const { state: s, shouldRestart } = requestRematch(state, 'red')
+      const finishedState: GameState = { ...state, winner: 'red' }
+      const { state: s, shouldRestart } = requestRematch(finishedState, 'red')
       expect(shouldRestart).toBe(false)
 
       const result = requestRematch(s, 'blue')
@@ -437,6 +450,19 @@ describe('Motor de regras - Connect Four', () => {
       expect(newState.winner).toBe('blue')
       expect(newState.scores.blue).toBe(3)
       expect(newState.scores.red).toBe(1)
+    })
+
+    it('forfeit não deve alterar partida já encerrada', () => {
+      const finishedState: GameState = {
+        ...state,
+        winner: 'red',
+        scores: { red: 1, blue: 0 },
+      }
+
+      const newState = forfeit(finishedState, 'red')
+
+      expect(newState.winner).toBe('red')
+      expect(newState.scores).toEqual({ red: 1, blue: 0 })
     })
   })
 })

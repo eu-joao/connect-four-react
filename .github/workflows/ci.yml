@@ -9,6 +9,14 @@ on:
 permissions: {}
 
 jobs:
+  quality:
+    permissions:
+      contents: read
+    uses: eu-joao/devops/.github/workflows/ci-node.yml@main
+    with:
+      package_manager: npm
+      run_typecheck: true
+
   pr-title:
     if: github.event_name == 'pull_request'
     permissions:
