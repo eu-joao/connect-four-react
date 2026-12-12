@@ -4,6 +4,13 @@ import { Server } from 'socket.io'
 import cors from 'cors'
 import { networkInterfaces } from 'os'
 import { pathToFileURL } from 'url'
+import {
+  createInitialState,
+  makeMove,
+  requestRematch as requestRematchState,
+  forfeit as forfeitGame,
+  otherPlayer,
+} from '../shared/index.ts'
 
 // Função para obter IPs da rede local
 function getLocalIPs() {
@@ -27,80 +34,6 @@ function generateRoomCode() {
     code += chars[Math.floor(Math.random() * chars.length)]
   }
   return code
-}
-
-// Cria estado inicial do jogo
-function createGameState() {
-  return {
-    board: Array(6).fill(null).map(() => Array(7).fill(null)),
-    currentPlayer: 'red',
-    winner: null,
-    winningLine: null,
-    isDraw: false,
-    scores: { red: 0, blue: 0 },
-    rematchRequested: { red: false, blue: false }
-  }
-}
-
-// Valida jogada
-function isValidMove(board, col) {
-  return col >= 0 && col < 7 && board[0][col] === null
-}
-
-// Aplica jogada no tabuleiro
-function dropDisc(board, col, player) {
-  for (let row = 5; row >= 0; row--) {
-    if (board[row][col] === null) {
-      board[row][col] = player
-      return row
-    }
-  }
-  return -1
-}
-
-// Verifica vitória
-function checkWin(board, row, col, player) {
-  const directions = [
-    [0, 1],   // horizontal
-    [1, 0],   // vertical
-    [1, 1],   // diagonal \
-    [1, -1]   // diagonal /
-  ]
-
-  for (const [dr, dc] of directions) {
-    let count = 1
-    const line = [{ row, col }]
-
-    // Verifica em uma direção
-    for (let i = 1; i < 4; i++) {
-      const r = row + dr * i
-      const c = col + dc * i
-      if (r >= 0 && r < 6 && c >= 0 && c < 7 && board[r][c] === player) {
-        count++
-        line.push({ row: r, col: c })
-      } else break
-    }
-
-    // Verifica na direção oposta
-    for (let i = 1; i < 4; i++) {
-      const r = row - dr * i
-      const c = col - dc * i
-      if (r >= 0 && r < 6 && c >= 0 && c < 7 && board[r][c] === player) {
-        count++
-        line.unshift({ row: r, col: c })
-      } else break
-    }
-
-    if (count >= 4) {
-      return line.slice(0, 4)
-    }
-  }
-  return null
-}
-
-// Verifica empate
-function checkDraw(board) {
-  return board[0].every(cell => cell !== null)
 }
 
 export function createGameServer() {
@@ -139,7 +72,7 @@ export function createGameServer() {
         code,
         players: { red: socket.id, blue: null },
         sockets: { red: socket.id, blue: null },
-        state: createGameState(),
+        state: createInitialState(),
         createdAt: Date.now()
       }
       rooms.set(code, room)
@@ -189,34 +122,17 @@ export function createGameServer() {
         return callback({ success: false, error: 'Sala não existe' })
       }
 
-      const state = room.state
-      if (state.winner || state.isDraw) {
-        return callback({ success: false, error: 'Partida já terminou' })
-      }
-      if (state.currentPlayer !== color) {
-        return callback({ success: false, error: 'Não é sua vez' })
-      }
-      if (!isValidMove(state.board, col)) {
-        return callback({ success: false, error: 'Jogada inválida' })
+      const result = makeMove(room.state, col, color)
+      if (!result.success || !result.state) {
+        return callback({ success: false, error: result.error ?? 'Jogada inválida' })
       }
 
-      const row = dropDisc(state.board, col, color)
-      const winningLine = checkWin(state.board, row, col, color)
-
-      if (winningLine) {
-        state.winner = color
-        state.winningLine = winningLine
-        state.scores[color]++
-      } else if (checkDraw(state.board)) {
-        state.isDraw = true
-      } else {
-        state.currentPlayer = color === 'red' ? 'blue' : 'red'
-      }
+      room.state = result.state
 
       // Envia estado atualizado para ambos os jogadores
-      io.to(roomCode).emit('state-update', { state })
+      io.to(roomCode).emit('state-update', { state: room.state })
 
-      callback({ success: true, state })
+      callback({ success: true, state: room.state })
     })
 
     // Pedido de revanche
@@ -231,23 +147,25 @@ export function createGameServer() {
         return callback({ success: false, error: 'Sala não existe' })
       }
 
-      if (!room.state.winner && !room.state.isDraw) {
-        return callback({ success: false, error: 'Partida em andamento' })
+      if (!room.sockets.red || !room.sockets.blue) {
+        return callback({ success: false, error: 'Aguardando reconexão do adversário' })
       }
 
-      room.state.rematchRequested[color] = true
+      const result = requestRematchState(room.state, color)
+      if (result.error) {
+        return callback({ success: false, error: result.error })
+      }
 
-      const otherColor = color === 'red' ? 'blue' : 'red'
+      room.state = result.state
+
+      const otherColor = otherPlayer(color)
       const otherSocketId = room.sockets[otherColor]
 
       if (otherSocketId) {
         io.to(otherSocketId).emit('rematch-requested', { from: color })
       }
 
-      // Verifica se ambos pediram revanche
-      if (room.state.rematchRequested.red && room.state.rematchRequested.blue) {
-        const previousScores = { ...room.state.scores }
-
+      if (result.shouldRestart) {
         // Troca as cores dos jogadores
         const newRed = room.sockets.blue
         const newBlue = room.sockets.red
@@ -265,11 +183,6 @@ export function createGameServer() {
 
         io.to(newRed).emit('color-changed', { color: 'red' })
         io.to(newBlue).emit('color-changed', { color: 'blue' })
-
-        // Reinicia o tabuleiro mantendo o placar
-        room.state = createGameState()
-        room.state.scores = previousScores
-        room.state.currentPlayer = 'red'
 
         io.to(roomCode).emit('state-update', { state: room.state })
         io.to(roomCode).emit('rematch-started', { state: room.state })
@@ -290,16 +203,14 @@ export function createGameServer() {
         return callback({ success: false, error: 'Sala não existe' })
       }
 
-      const state = room.state
-      if (state.winner || state.isDraw) {
+      if (room.state.winner || room.state.isDraw) {
         return callback({ success: false, error: 'Partida já terminou' })
       }
 
-      const winner = color === 'red' ? 'blue' : 'red'
-      state.winner = winner
-      state.scores[winner]++
+      room.state = forfeitGame(room.state, color)
+      const winner = room.state.winner
 
-      io.to(roomCode).emit('state-update', { state })
+      io.to(roomCode).emit('state-update', { state: room.state })
       io.to(roomCode).emit('game-ended', { reason: 'forfeit', winner })
 
       callback({ success: true })
