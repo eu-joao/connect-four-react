@@ -1,36 +1,16 @@
 import express from 'express'
-import { createServer } from 'http'
+import { createServer as createHttpServer } from 'http'
 import { Server } from 'socket.io'
 import cors from 'cors'
 import { networkInterfaces } from 'os'
+import { pathToFileURL } from 'url'
 import {
-  generateRoomCode,
-  createGameState,
-  isValidMove,
-  dropDisc,
-  checkWin,
-  checkDraw
-} from './game-logic.js'
-
-const app = express()
-const httpServer = createServer(app)
-const io = new Server(httpServer, {
-  cors: {
-    origin: '*',
-    methods: ['GET', 'POST']
-  }
-})
-
-app.use(cors())
-app.use(express.json())
-
-// Rota de saúde
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() })
-})
-
-// Armazenamento em memória das salas
-const rooms = new Map()
+  createInitialState,
+  makeMove,
+  requestRematch as requestRematchState,
+  forfeit as forfeitGame,
+  otherPlayer,
+} from '../shared/index.ts'
 
 // Função para obter IPs da rede local
 function getLocalIPs() {
@@ -46,224 +26,282 @@ function getLocalIPs() {
   return ips
 }
 
-// Socket.IO connection handling
-io.on('connection', (socket) => {
-  console.log(`Cliente conectado: ${socket.id}`)
+// Gera código curto de sala (4 caracteres alfanuméricos)
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  let code = ''
+  for (let i = 0; i < 4; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)]
+  }
+  return code
+}
 
-  // Criar sala
-  socket.on('create-room', (callback) => {
-    let code
-    do {
-      code = generateRoomCode()
-    } while (rooms.has(code))
-
-    const room = {
-      code,
-      players: { red: socket.id, blue: null },
-      sockets: { red: socket.id, blue: null },
-      state: createGameState(),
-      createdAt: Date.now()
+export function createGameServer() {
+  const app = express()
+  const httpServer = createHttpServer(app)
+  const io = new Server(httpServer, {
+    cors: {
+      origin: '*',
+      methods: ['GET', 'POST']
     }
-    rooms.set(code, room)
-    socket.join(code)
-    socket.data.roomCode = code
-    socket.data.color = 'red'
-
-    console.log(`Sala criada: ${code} por ${socket.id}`)
-    callback({ success: true, code, color: 'red', state: room.state })
   })
 
-  // Entrar na sala
-  socket.on('join-room', ({ code }, callback) => {
-    const room = rooms.get(code?.toUpperCase())
-    if (!room) {
-      return callback({ success: false, error: 'Sala não encontrada' })
-    }
-    if (room.players.blue !== null) {
-      return callback({ success: false, error: 'Sala cheia' })
-    }
+  app.use(cors())
+  app.use(express.json())
 
-    room.players.blue = socket.id
-    room.sockets.blue = socket.id
-    socket.join(code)
-    socket.data.roomCode = code
-    socket.data.color = 'blue'
-
-    console.log(`Jogador entrou na sala ${code}: ${socket.id} (blue)`)
-
-    // Notifica o anfitrião que o convidado entrou
-    io.to(room.sockets.red).emit('player-joined', { color: 'blue' })
-
-    callback({ success: true, code, color: 'blue', state: room.state })
+  // Rota de saúde
+  app.get('/health', (_req, res) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() })
   })
 
-  // Jogada
-  socket.on('make-move', ({ col }, callback) => {
-    const { roomCode, color } = socket.data
-    if (!roomCode) {
-      return callback({ success: false, error: 'Não está em uma sala' })
-    }
+  // Armazenamento em memória das salas
+  const rooms = new Map()
 
-    const room = rooms.get(roomCode)
-    if (!room) {
-      return callback({ success: false, error: 'Sala não existe' })
-    }
+  // Socket.IO connection handling
+  io.on('connection', (socket) => {
+    console.log(`Cliente conectado: ${socket.id}`)
 
-    const state = room.state
-    if (state.winner || state.isDraw) {
-      return callback({ success: false, error: 'Partida já terminou' })
-    }
-    if (state.currentPlayer !== color) {
-      return callback({ success: false, error: 'Não é sua vez' })
-    }
-    if (!isValidMove(state.board, col)) {
-      return callback({ success: false, error: 'Jogada inválida' })
-    }
+    // Criar sala
+    socket.on('create-room', (callback) => {
+      let code
+      do {
+        code = generateRoomCode()
+      } while (rooms.has(code))
 
-    const row = dropDisc(state.board, col, color)
-    const winningLine = checkWin(state.board, row, col, color)
+      const room = {
+        code,
+        players: { red: socket.id, blue: null },
+        sockets: { red: socket.id, blue: null },
+        state: createInitialState(),
+        createdAt: Date.now()
+      }
+      rooms.set(code, room)
+      socket.join(code)
+      socket.data.roomCode = code
+      socket.data.color = 'red'
 
-    if (winningLine) {
-      state.winner = color
-      state.winningLine = winningLine
-      state.scores[color]++
-    } else if (checkDraw(state.board)) {
-      state.isDraw = true
-    } else {
-      state.currentPlayer = color === 'red' ? 'blue' : 'red'
-    }
+      console.log(`Sala criada: ${code} por ${socket.id}`)
+      callback({ success: true, code, color: 'red', state: room.state })
+    })
 
-    // Envia estado atualizado para ambos os jogadores
-    io.to(roomCode).emit('state-update', { state })
+    // Entrar na sala
+    socket.on('join-room', ({ code }, callback) => {
+      const room = rooms.get(code?.toUpperCase())
+      if (!room) {
+        return callback({ success: false, error: 'Sala não encontrada' })
+      }
+      if (room.sockets.blue !== null) {
+        return callback({ success: false, error: 'Sala cheia' })
+      }
 
-    callback({ success: true, state })
-  })
+      room.players.blue = socket.id
+      room.sockets.blue = socket.id
+      socket.join(room.code)
+      socket.data.roomCode = room.code
+      socket.data.color = 'blue'
 
-  // Pedido de revanche
-  socket.on('request-rematch', (callback) => {
-    const { roomCode, color } = socket.data
-    if (!roomCode) {
-      return callback({ success: false, error: 'Não está em uma sala' })
-    }
+      console.log(`Jogador entrou na sala ${room.code}: ${socket.id} (blue)`)
 
-    const room = rooms.get(roomCode)
-    if (!room) {
-      return callback({ success: false, error: 'Sala não existe' })
-    }
+      // Notifica o anfitrião que o convidado entrou
+      if (room.sockets.red) {
+        io.to(room.sockets.red).emit('player-joined', { color: 'blue' })
+      }
 
-    room.state.rematchRequested[color] = true
+      callback({ success: true, code: room.code, color: 'blue', state: room.state })
+    })
 
-    const otherColor = color === 'red' ? 'blue' : 'red'
-    const otherSocketId = room.sockets[otherColor]
+    // Jogada
+    socket.on('make-move', ({ col }, callback) => {
+      const { roomCode, color } = socket.data
+      if (!roomCode) {
+        return callback({ success: false, error: 'Não está em uma sala' })
+      }
 
-    if (otherSocketId) {
-      io.to(otherSocketId).emit('rematch-requested', { from: color })
-    }
+      const room = rooms.get(roomCode)
+      if (!room) {
+        return callback({ success: false, error: 'Sala não existe' })
+      }
 
-    // Verifica se ambos pediram revanche
-    if (room.state.rematchRequested.red && room.state.rematchRequested.blue) {
-      // Troca cores e jogador inicial
-      const newRed = room.sockets.blue
-      const newBlue = room.sockets.red
+      const result = makeMove(room.state, col, color)
+      if (!result.success || !result.state) {
+        return callback({ success: false, error: result.error ?? 'Jogada inválida' })
+      }
 
-      room.players.red = newRed
-      room.players.blue = newBlue
-      room.sockets.red = newRed
-      room.sockets.blue = newBlue
+      room.state = result.state
 
-      // Atualiza cores dos sockets
-      io.to(newRed).emit('color-changed', { color: 'red' })
-      io.to(newBlue).emit('color-changed', { color: 'blue' })
+      // Envia estado atualizado para ambos os jogadores
+      io.to(roomCode).emit('state-update', { state: room.state })
 
-      // Reinicia estado
-      room.state = createGameState()
-      room.state.currentPlayer = 'red' // Anfitrião (agora red) começa
+      callback({ success: true, state: room.state })
+    })
+
+    // Pedido de revanche
+    socket.on('request-rematch', (callback) => {
+      const { roomCode, color } = socket.data
+      if (!roomCode) {
+        return callback({ success: false, error: 'Não está em uma sala' })
+      }
+
+      const room = rooms.get(roomCode)
+      if (!room) {
+        return callback({ success: false, error: 'Sala não existe' })
+      }
+
+      if (!room.sockets.red || !room.sockets.blue) {
+        return callback({ success: false, error: 'Aguardando reconexão do adversário' })
+      }
+
+      const result = requestRematchState(room.state, color)
+      if (result.error) {
+        return callback({ success: false, error: result.error })
+      }
+
+      room.state = result.state
+
+      const otherColor = otherPlayer(color)
+      const otherSocketId = room.sockets[otherColor]
+
+      if (otherSocketId) {
+        io.to(otherSocketId).emit('rematch-requested', { from: color })
+      }
+
+      if (result.shouldRestart) {
+        // Troca as cores dos jogadores
+        const newRed = room.sockets.blue
+        const newBlue = room.sockets.red
+
+        room.players.red = newRed
+        room.players.blue = newBlue
+        room.sockets.red = newRed
+        room.sockets.blue = newBlue
+
+        // Atualiza as cores usadas na validação das jogadas
+        const redSocket = io.sockets.sockets.get(newRed)
+        const blueSocket = io.sockets.sockets.get(newBlue)
+        if (redSocket) redSocket.data.color = 'red'
+        if (blueSocket) blueSocket.data.color = 'blue'
+
+        io.to(newRed).emit('color-changed', { color: 'red' })
+        io.to(newBlue).emit('color-changed', { color: 'blue' })
+
+        io.to(roomCode).emit('state-update', { state: room.state })
+        io.to(roomCode).emit('rematch-started', { state: room.state })
+      }
+
+      callback({ success: true })
+    })
+
+    // Desistência
+    socket.on('forfeit', (callback) => {
+      const { roomCode, color } = socket.data
+      if (!roomCode) {
+        return callback({ success: false, error: 'Não está em uma sala' })
+      }
+
+      const room = rooms.get(roomCode)
+      if (!room) {
+        return callback({ success: false, error: 'Sala não existe' })
+      }
+
+      if (room.state.winner || room.state.isDraw) {
+        return callback({ success: false, error: 'Partida já terminou' })
+      }
+
+      room.state = forfeitGame(room.state, color)
+      const winner = room.state.winner
 
       io.to(roomCode).emit('state-update', { state: room.state })
-      io.to(roomCode).emit('rematch-started', { state: room.state })
-    }
+      io.to(roomCode).emit('game-ended', { reason: 'forfeit', winner })
 
-    callback({ success: true })
-  })
+      callback({ success: true })
+    })
 
-  // Desistência
-  socket.on('forfeit', (callback) => {
-    const { roomCode, color } = socket.data
-    if (!roomCode) {
-      return callback({ success: false, error: 'Não está em uma sala' })
-    }
+    // Reconexão ou entrada pelo link da sala
+    socket.on('reconnect-room', ({ code }, callback) => {
+      const room = rooms.get(code?.toUpperCase())
+      if (!room) {
+        return callback({ success: false, error: 'Sala não encontrada' })
+      }
 
-    const room = rooms.get(roomCode)
-    if (!room) {
-      return callback({ success: false, error: 'Sala não existe' })
-    }
+      // Mantém a cor de quem já está na sala
+      let color = null
+      if (room.sockets.red === socket.id) color = 'red'
+      else if (room.sockets.blue === socket.id) color = 'blue'
 
-    const winner = color === 'red' ? 'blue' : 'red'
-    room.state.winner = winner
-    room.state.scores[winner]++
+      // Ocupa uma vaga deixada por um jogador que caiu
+      if (!color) {
+        if (room.sockets.red === null) color = 'red'
+        else if (room.sockets.blue === null) color = 'blue'
+      }
 
-    io.to(roomCode).emit('state-update', { state: room.state })
-    io.to(roomCode).emit('game-ended', { reason: 'forfeit', winner })
+      if (!color) {
+        return callback({ success: false, error: 'Sala cheia' })
+      }
 
-    callback({ success: true })
-  })
+      room.players[color] = socket.id
+      room.sockets[color] = socket.id
+      socket.join(room.code)
+      socket.data.roomCode = room.code
+      socket.data.color = color
 
-  // Reconexão - jogador retorna à sala
-  socket.on('reconnect-room', ({ code }, callback) => {
-    const room = rooms.get(code?.toUpperCase())
-    if (!room) {
-      return callback({ success: false, error: 'Sala não encontrada' })
-    }
+      console.log(`Jogador conectou na sala ${room.code}: ${socket.id} (${color})`)
+      callback({ success: true, code: room.code, color, state: room.state })
+    })
 
-    // Verifica se o socket pertence a um jogador da sala
-    let color = null
-    if (room.sockets.red === socket.id) color = 'red'
-    else if (room.sockets.blue === socket.id) color = 'blue'
+    // Desconexão
+    socket.on('disconnect', () => {
+      const { roomCode, color } = socket.data
+      if (roomCode) {
+        const room = rooms.get(roomCode)
+        if (room) {
+          // Notifica o outro jogador
+          const otherColor = color === 'red' ? 'blue' : 'red'
+          const otherSocketId = room.sockets[otherColor]
+          if (otherSocketId) {
+            io.to(otherSocketId).emit('player-disconnected', { color })
+          }
 
-    if (!color) {
-      // Tenta identificar por socket anterior (simplificado)
-      // Em produção usaria token persistente
-      return callback({ success: false, error: 'Não autorizado' })
-    }
+          // Libera a vaga para uma nova conexão
+          if (room.sockets[color] === socket.id) {
+            room.players[color] = null
+            room.sockets[color] = null
+          }
 
-    socket.join(code)
-    socket.data.roomCode = code
-    socket.data.color = color
-
-    console.log(`Jogador reconectou na sala ${code}: ${socket.id} (${color})`)
-    callback({ success: true, code, color, state: room.state })
-  })
-
-  // Desconexão
-  socket.on('disconnect', () => {
-    const { roomCode, color } = socket.data
-    if (roomCode) {
-      const room = rooms.get(roomCode)
-      if (room) {
-        // Notifica o outro jogador
-        const otherColor = color === 'red' ? 'blue' : 'red'
-        const otherSocketId = room.sockets[otherColor]
-        if (otherSocketId) {
-          io.to(otherSocketId).emit('player-disconnected', { color })
+          console.log(`Jogador desconectou da sala ${roomCode}: ${socket.id} (${color})`)
         }
-        console.log(`Jogador desconectou da sala ${roomCode}: ${socket.id} (${color})`)
+      }
+      console.log(`Cliente desconectado: ${socket.id}`)
+    })
+  })
+
+  return { app, httpServer, io, rooms }
+}
+
+export function startServer(port = Number(process.env.PORT) || 3001) {
+  const { httpServer } = createGameServer()
+
+  httpServer.listen(port, '0.0.0.0', () => {
+    const address = httpServer.address()
+    const actualPort = typeof address === 'object' && address ? address.port : port
+    const ips = getLocalIPs()
+
+    console.log(`\n🚀 Servidor rodando na porta ${actualPort}`)
+    console.log(`📡 Health check: http://localhost:${actualPort}/health`)
+    if (ips.length > 0) {
+      console.log(`🌐 Acesso pela rede local:`)
+      for (const ip of ips) {
+        console.log(`   http://${ip}:${actualPort}/health`)
       }
     }
-    console.log(`Cliente desconectado: ${socket.id}`)
+    console.log('')
   })
-})
 
-const PORT = process.env.PORT || 3001
+  return httpServer
+}
 
-httpServer.listen(PORT, '127.0.0.1', () => {
-  const ips = getLocalIPs()
-  console.log(`\n🚀 Servidor rodando na porta ${PORT}`)
-  console.log(`📡 Health check: http://localhost:${PORT}/health`)
-  if (ips.length > 0) {
-    console.log(`🌐 Acesso pela rede local:`)
-    for (const ip of ips) {
-      console.log(`   http://${ip}:${PORT}/health`)
-    }
-  }
-  console.log('')
-})
+const isMainModule =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+
+if (isMainModule) {
+  startServer()
+}
