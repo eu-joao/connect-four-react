@@ -1,27 +1,39 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { SocketProvider, useSocket } from './context/SocketContext'
 import { HomePage } from './pages/HomePage'
 import { WaitingRoomPage } from './pages/WaitingRoomPage'
 import { GamePage } from './pages/GamePage'
 
 function AppContent() {
-  const { roomCode, gameState, opponentConnected, reconnectRoom } = useSocket()
+  const { roomCode, gameState, opponentConnected, paused, status, reconnectRoom } = useSocket()
+  const initialRoomCodeRef = useRef<string | null>(null)
+  const initialRoomCodeReadRef = useRef(false)
   const gameHasStarted = gameState?.board.some((row) => row.some((cell) => cell !== null))
   const gameHasEnded = gameState && (gameState.winner !== null || gameState.isDraw)
-  const currentPage = gameState && (opponentConnected || gameHasStarted || gameHasEnded)
+  const currentPage = gameState && (opponentConnected || paused || gameHasStarted || gameHasEnded)
     ? 'game'
     : roomCode
       ? 'waiting'
       : 'home'
 
-  // Tenta reconectar se há roomCode na URL
+  // Tenta reconectar à sala informada na URL apenas durante a inicialização.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const roomParam = params.get('room')
-    if (roomParam && !roomCode) {
-      reconnectRoom(roomParam.toUpperCase())
+    if (!initialRoomCodeReadRef.current) {
+      initialRoomCodeRef.current = new URLSearchParams(window.location.search).get('room')
+      initialRoomCodeReadRef.current = true
     }
-  }, [roomCode, reconnectRoom])
+
+    if (roomCode) {
+      initialRoomCodeRef.current = null
+      return
+    }
+
+    if (status === 'connected' && initialRoomCodeRef.current) {
+      const roomParam = initialRoomCodeRef.current
+      initialRoomCodeRef.current = null
+      void reconnectRoom(roomParam.toUpperCase())
+    }
+  }, [roomCode, status, reconnectRoom])
 
   // Atualiza URL quando entra na sala
   useEffect(() => {

@@ -9,7 +9,7 @@ export function WaitingRoomPage() {
     opponentConnected,
     status, 
     error, 
-    disconnect 
+    leaveRoom
   } = useSocket()
 
   if (!roomCode) return null
@@ -22,7 +22,7 @@ export function WaitingRoomPage() {
     <div style={styles.container}>
       <header style={styles.header}>
         <h1 style={styles.title}>Connect Four</h1>
-        <button onClick={disconnect} style={styles.leaveButton}>
+        <button onClick={leaveRoom} style={styles.leaveButton}>
           Sair
         </button>
       </header>

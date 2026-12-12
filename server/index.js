@@ -57,6 +57,34 @@ export function createGameServer() {
   // Armazenamento em memória das salas
   const rooms = new Map()
 
+  function removePlayerFromRoom(socket) {
+    const { roomCode, color } = socket.data
+    if (!roomCode || !color) return null
+
+    const room = rooms.get(roomCode)
+    if (room && room.sockets[color] === socket.id) {
+      const opponentColor = otherPlayer(color)
+      const opponentSocketId = room.sockets[opponentColor]
+      room.players[color] = null
+      room.sockets[color] = null
+      room.disconnectedColor = color
+      room.paused = !room.state.winner && !room.state.isDraw
+
+      if (opponentSocketId) {
+        io.to(opponentSocketId).emit('player-disconnected', { color })
+        if (room.paused) {
+          io.to(opponentSocketId).emit('game-paused', { color })
+        }
+      }
+
+      console.log(`Jogador saiu da sala ${roomCode}: ${socket.id} (${color})`)
+    }
+
+    socket.data.roomCode = undefined
+    socket.data.color = undefined
+    return roomCode
+  }
+
   // Socket.IO connection handling
   io.on('connection', (socket) => {
     console.log(`Cliente conectado: ${socket.id}`)
@@ -73,7 +101,9 @@ export function createGameServer() {
         players: { red: socket.id, blue: null },
         sockets: { red: socket.id, blue: null },
         state: createInitialState(),
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        paused: false,
+        disconnectedColor: null,
       }
       rooms.set(code, room)
       socket.join(code)
@@ -81,7 +111,15 @@ export function createGameServer() {
       socket.data.color = 'red'
 
       console.log(`Sala criada: ${code} por ${socket.id}`)
-      callback({ success: true, code, color: 'red', state: room.state, opponentConnected: false })
+      callback({
+        success: true,
+        code,
+        color: 'red',
+        state: room.state,
+        opponentConnected: false,
+        paused: room.paused,
+        disconnectedColor: room.disconnectedColor,
+      })
     })
 
     // Entrar na sala
@@ -99,10 +137,16 @@ export function createGameServer() {
       socket.join(room.code)
       socket.data.roomCode = room.code
       socket.data.color = 'blue'
-
       console.log(`Jogador entrou na sala ${room.code}: ${socket.id} (blue)`)
 
-      io.to(room.code).emit('player-joined', { color: 'blue' })
+      if (room.sockets.red) {
+        room.paused = false
+        room.disconnectedColor = null
+        io.to(room.code).emit('player-joined', { color: 'blue' })
+        if (!room.state.winner && !room.state.isDraw) {
+          io.to(room.code).emit('game-resumed', { color: 'blue' })
+        }
+      }
 
       callback({
         success: true,
@@ -110,6 +154,8 @@ export function createGameServer() {
         color: 'blue',
         state: room.state,
         opponentConnected: Boolean(room.sockets.red),
+        paused: room.paused,
+        disconnectedColor: room.disconnectedColor,
       })
     })
 
@@ -123,6 +169,9 @@ export function createGameServer() {
       const room = rooms.get(roomCode)
       if (!room) {
         return callback({ success: false, error: 'Sala não existe' })
+      }
+      if (room.paused) {
+        return callback({ success: false, error: 'Partida pausada enquanto aguarda a reconexão do adversário' })
       }
 
       const result = makeMove(room.state, col, color)
@@ -153,6 +202,9 @@ export function createGameServer() {
       if (!room.sockets.red || !room.sockets.blue) {
         return callback({ success: false, error: 'Aguardando reconexão do adversário' })
       }
+      if (room.paused) {
+        return callback({ success: false, error: 'Partida pausada enquanto aguarda a reconexão do adversário' })
+      }
 
       const result = requestRematchState(room.state, color)
       if (result.error) {
@@ -177,6 +229,8 @@ export function createGameServer() {
         room.players.blue = newBlue
         room.sockets.red = newRed
         room.sockets.blue = newBlue
+        room.paused = false
+        room.disconnectedColor = null
 
         // Atualiza as cores usadas na validação das jogadas
         const redSocket = io.sockets.sockets.get(newRed)
@@ -211,6 +265,9 @@ export function createGameServer() {
       if (room.state.winner || room.state.isDraw) {
         return callback({ success: false, error: 'Partida já terminou' })
       }
+      if (room.paused) {
+        return callback({ success: false, error: 'Partida pausada enquanto aguarda a reconexão do adversário' })
+      }
 
       room.state = forfeitGame(room.state, color)
       const winner = room.state.winner
@@ -219,6 +276,48 @@ export function createGameServer() {
       io.to(roomCode).emit('game-ended', { reason: 'forfeit', winner })
 
       callback({ success: true })
+    })
+
+    // Reivindicar vitória quando o adversário desconecta
+    socket.on('claim-win', (callback) => {
+      const { roomCode, color } = socket.data
+      if (!roomCode) {
+        return callback({ success: false, error: 'Não está em uma sala' })
+      }
+
+      const room = rooms.get(roomCode)
+      if (!room) {
+        return callback({ success: false, error: 'Sala não existe' })
+      }
+      if (room.state.winner || room.state.isDraw) {
+        return callback({ success: false, error: 'Partida já terminou' })
+      }
+
+      const disconnectedColor = otherPlayer(color)
+      if (
+        !room.paused ||
+        room.disconnectedColor !== disconnectedColor ||
+        room.sockets[disconnectedColor] !== null
+      ) {
+        return callback({ success: false, error: 'O adversário ainda não desconectou' })
+      }
+
+      room.state = forfeitGame(room.state, disconnectedColor)
+      room.paused = false
+
+      io.to(roomCode).emit('state-update', { state: room.state })
+      io.to(roomCode).emit('game-ended', { reason: 'disconnect', winner: color })
+
+      callback({ success: true })
+    })
+
+    // Sai da sala sem encerrar a conexão Socket.IO
+    socket.on('leave-room', (_request, callback) => {
+      const roomCode = removePlayerFromRoom(socket)
+      if (roomCode) {
+        socket.leave(roomCode)
+      }
+      callback({ success: true, type: 'leave-room-response' })
     })
 
     // Reconexão ou entrada pelo link da sala
@@ -252,7 +351,12 @@ export function createGameServer() {
       const opponentColor = otherPlayer(color)
       const opponentSocketId = room.sockets[opponentColor]
       if (opponentSocketId) {
+        room.paused = false
+        room.disconnectedColor = null
         io.to(room.code).emit('player-joined', { color })
+        if (!room.state.winner && !room.state.isDraw) {
+          io.to(room.code).emit('game-resumed', { color })
+        }
       }
 
       console.log(`Jogador conectou na sala ${room.code}: ${socket.id} (${color})`)
@@ -262,31 +366,14 @@ export function createGameServer() {
         color,
         state: room.state,
         opponentConnected: Boolean(opponentSocketId),
+        paused: room.paused,
+        disconnectedColor: room.disconnectedColor,
       })
     })
 
     // Desconexão
     socket.on('disconnect', () => {
-      const { roomCode, color } = socket.data
-      if (roomCode) {
-        const room = rooms.get(roomCode)
-        if (room) {
-          // Notifica o outro jogador
-          const otherColor = color === 'red' ? 'blue' : 'red'
-          const otherSocketId = room.sockets[otherColor]
-          if (otherSocketId) {
-            io.to(otherSocketId).emit('player-disconnected', { color })
-          }
-
-          // Libera a vaga para uma nova conexão
-          if (room.sockets[color] === socket.id) {
-            room.players[color] = null
-            room.sockets[color] = null
-          }
-
-          console.log(`Jogador desconectou da sala ${roomCode}: ${socket.id} (${color})`)
-        }
-      }
+      removePlayerFromRoom(socket)
       console.log(`Cliente desconectado: ${socket.id}`)
     })
   })

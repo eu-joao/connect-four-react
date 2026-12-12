@@ -6,17 +6,23 @@ import type {
   MakeMoveRequest,
   RequestRematchRequest,
   ForfeitRequest,
+  LeaveRoomRequest,
+  ClaimWinRequest,
   ReconnectRoomRequest,
   ClientToServerRequest,
   // Responses
   CreateRoomResponse,
   JoinRoomResponse,
   MakeMoveResponse,
+  ClaimWinResponse,
+  LeaveRoomResponse,
   ServerToClientResponse,
   // Broadcast
   StateUpdateEvent,
   PlayerJoinedEvent,
   PlayerDisconnectedEvent,
+  GamePausedEvent,
+  GameResumedEvent,
   RematchRequestedEvent,
   RematchStartedEvent,
   ColorChangedEvent,
@@ -60,6 +66,16 @@ describe('Protocol types - verificação de tipagem', () => {
       expect(req.type).toBe('forfeit')
     })
 
+    it('LeaveRoomRequest deve ter type leave-room', () => {
+      const req: LeaveRoomRequest = { type: 'leave-room' }
+      expect(req.type).toBe('leave-room')
+    })
+
+    it('ClaimWinRequest deve ter type claim-win', () => {
+      const req: ClaimWinRequest = { type: 'claim-win' }
+      expect(req.type).toBe('claim-win')
+    })
+
     it('ReconnectRoomRequest deve ter type reconnect-room e code', () => {
       const req: ReconnectRoomRequest = { type: 'reconnect-room', code: 'ABCD' }
       expect(req.type).toBe('reconnect-room')
@@ -73,9 +89,11 @@ describe('Protocol types - verificação de tipagem', () => {
         { type: 'make-move', col: 3 },
         { type: 'request-rematch' },
         { type: 'forfeit' },
+        { type: 'leave-room' },
+        { type: 'claim-win' },
         { type: 'reconnect-room', code: 'ABCD' }
       ]
-      expect(requests).toHaveLength(6)
+      expect(requests).toHaveLength(8)
     })
   })
 
@@ -114,6 +132,16 @@ describe('Protocol types - verificação de tipagem', () => {
       expect(resp.row).toBe(5)
     })
 
+    it('ClaimWinResponse deve ter type claim-win-response', () => {
+      const resp: ClaimWinResponse = { success: true, type: 'claim-win-response' }
+      expect(resp.type).toBe('claim-win-response')
+    })
+
+    it('LeaveRoomResponse deve ter type leave-room-response', () => {
+      const resp: LeaveRoomResponse = { success: true, type: 'leave-room-response' }
+      expect(resp.type).toBe('leave-room-response')
+    })
+
     it('Todas responses devem ter success e error opcional', () => {
       const responses: ServerToClientResponse[] = [
         { success: true, type: 'create-room-response', code: 'ABCD', color: 'red', state: {} as GameState },
@@ -121,6 +149,8 @@ describe('Protocol types - verificação de tipagem', () => {
         { success: true, type: 'make-move-response', row: 5, state: {} as GameState },
         { success: true, type: 'request-rematch-response' },
         { success: true, type: 'forfeit-response' },
+        { success: true, type: 'leave-room-response' },
+        { success: true, type: 'claim-win-response' },
         { success: true, type: 'reconnect-room-response', code: 'ABCD', color: 'red', state: {} as GameState }
       ]
       responses.forEach(r => {
@@ -145,6 +175,13 @@ describe('Protocol types - verificação de tipagem', () => {
       expect(evt.color).toBe('red')
     })
 
+    it('GamePausedEvent e GameResumedEvent devem ter color', () => {
+      const paused: GamePausedEvent = { type: 'game-paused', color: 'blue' }
+      const resumed: GameResumedEvent = { type: 'game-resumed', color: 'blue' }
+      expect(paused.color).toBe('blue')
+      expect(resumed.color).toBe('blue')
+    })
+
     it('RematchRequestedEvent deve ter from', () => {
       const evt: RematchRequestedEvent = { type: 'rematch-requested', from: 'blue' }
       expect(evt.from).toBe('blue')
@@ -164,11 +201,13 @@ describe('Protocol types - verificação de tipagem', () => {
       const winEvt: GameEndedEvent = { type: 'game-ended', reason: 'win', winner: 'red' }
       const drawEvt: GameEndedEvent = { type: 'game-ended', reason: 'draw' }
       const forfeitEvt: GameEndedEvent = { type: 'game-ended', reason: 'forfeit', winner: 'blue' }
+      const disconnectEvt: GameEndedEvent = { type: 'game-ended', reason: 'disconnect', winner: 'red' }
       
       expect(winEvt.reason).toBe('win')
       expect(winEvt.winner).toBe('red')
       expect(drawEvt.reason).toBe('draw')
       expect(forfeitEvt.reason).toBe('forfeit')
+      expect(disconnectEvt.reason).toBe('disconnect')
     })
   })
 
@@ -181,9 +220,11 @@ describe('Protocol types - verificação de tipagem', () => {
         'make-move',
         'request-rematch',
         'forfeit',
+        'leave-room',
+        'claim-win',
         'reconnect-room'
       ]
-      expect(events).toHaveLength(6)
+      expect(events).toHaveLength(8)
     })
 
     it('ServerToClientEvents deve ter todos os broadcast events', () => {
@@ -192,12 +233,14 @@ describe('Protocol types - verificação de tipagem', () => {
         'state-update',
         'player-joined',
         'player-disconnected',
+        'game-paused',
+        'game-resumed',
         'rematch-requested',
         'rematch-started',
         'color-changed',
         'game-ended'
       ]
-      expect(events).toHaveLength(7)
+      expect(events).toHaveLength(9)
     })
 
     it('SocketData deve ter roomCode e color opcionais', () => {
