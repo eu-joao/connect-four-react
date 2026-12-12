@@ -229,6 +229,10 @@ export function createGameServer() {
         return callback({ success: false, error: 'Sala não existe' })
       }
 
+      if (!room.state.winner && !room.state.isDraw) {
+        return callback({ success: false, error: 'Partida em andamento' })
+      }
+
       room.state.rematchRequested[color] = true
 
       const otherColor = color === 'red' ? 'blue' : 'red'
@@ -240,7 +244,9 @@ export function createGameServer() {
 
       // Verifica se ambos pediram revanche
       if (room.state.rematchRequested.red && room.state.rematchRequested.blue) {
-        // Troca cores e jogador inicial
+        const previousScores = { ...room.state.scores }
+
+        // Troca as cores dos jogadores
         const newRed = room.sockets.blue
         const newBlue = room.sockets.red
 
@@ -249,13 +255,19 @@ export function createGameServer() {
         room.sockets.red = newRed
         room.sockets.blue = newBlue
 
-        // Atualiza cores dos sockets
+        // Atualiza as cores usadas na validação das jogadas
+        const redSocket = io.sockets.sockets.get(newRed)
+        const blueSocket = io.sockets.sockets.get(newBlue)
+        if (redSocket) redSocket.data.color = 'red'
+        if (blueSocket) blueSocket.data.color = 'blue'
+
         io.to(newRed).emit('color-changed', { color: 'red' })
         io.to(newBlue).emit('color-changed', { color: 'blue' })
 
-        // Reinicia estado
+        // Reinicia o tabuleiro mantendo o placar
         room.state = createGameState()
-        room.state.currentPlayer = 'red' // Anfitrião (agora red) começa
+        room.state.scores = previousScores
+        room.state.currentPlayer = 'red'
 
         io.to(roomCode).emit('state-update', { state: room.state })
         io.to(roomCode).emit('rematch-started', { state: room.state })
@@ -276,11 +288,16 @@ export function createGameServer() {
         return callback({ success: false, error: 'Sala não existe' })
       }
 
-      const winner = color === 'red' ? 'blue' : 'red'
-      room.state.winner = winner
-      room.state.scores[winner]++
+      const state = room.state
+      if (state.winner || state.isDraw) {
+        return callback({ success: false, error: 'Partida já terminou' })
+      }
 
-      io.to(roomCode).emit('state-update', { state: room.state })
+      const winner = color === 'red' ? 'blue' : 'red'
+      state.winner = winner
+      state.scores[winner]++
+
+      io.to(roomCode).emit('state-update', { state })
       io.to(roomCode).emit('game-ended', { reason: 'forfeit', winner })
 
       callback({ success: true })
