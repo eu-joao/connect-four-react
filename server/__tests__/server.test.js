@@ -342,4 +342,137 @@ describe('Servidor Socket.IO', () => {
       closePair({ host, guest })
     }
   })
+
+  it('normaliza o código da sala ao entrar com minúsculas', async () => {
+    const host = await connect()
+    const guest = await connect()
+
+    try {
+      const created = await emit(host, 'create-room')
+      const stateUpdate = waitEvent(guest, 'state-update')
+      const joined = await emit(guest, 'join-room', { code: created.code.toLowerCase() })
+
+      expect(joined.success).toBe(true)
+      expect(joined.code).toBe(created.code)
+      expect(joined.color).toBe('blue')
+
+      const hostMove = await emit(host, 'make-move', { col: 0 })
+      expect(hostMove.success).toBe(true)
+      expect((await stateUpdate).state.board[5][0]).toBe('red')
+
+      const guestMove = await emit(guest, 'make-move', { col: 1 })
+      expect(guestMove.success).toBe(true)
+      expect(guestMove.state.board[5][1]).toBe('blue')
+    } finally {
+      host.disconnect()
+      guest.disconnect()
+      clients.delete(host)
+      clients.delete(guest)
+    }
+  })
+
+  it('permite entrar pelo link de reconexão quando há vaga', async () => {
+    const host = await connect()
+    const guest = await connect()
+
+    try {
+      const created = await emit(host, 'create-room')
+      const joined = await emit(guest, 'reconnect-room', { code: created.code.toLowerCase() })
+
+      expect(joined.success).toBe(true)
+      expect(joined.code).toBe(created.code)
+      expect(joined.color).toBe('blue')
+
+      const hostMove = await emit(host, 'make-move', { col: 0 })
+      expect(hostMove.success).toBe(true)
+
+      const guestMove = await emit(guest, 'make-move', { col: 1 })
+      expect(guestMove.success).toBe(true)
+      expect(guestMove.state.board[5][1]).toBe('blue')
+    } finally {
+      host.disconnect()
+      guest.disconnect()
+      clients.delete(host)
+      clients.delete(guest)
+    }
+  })
+
+  it('permite reconectar após uma queda', async () => {
+    const { host, guest, code } = await createRoomPair()
+    let reconnectedGuest
+
+    try {
+      const first = await emit(host, 'make-move', { col: 0 })
+      expect(first.success).toBe(true)
+
+      const disconnected = waitEvent(host, 'player-disconnected')
+      guest.disconnect()
+      expect(await disconnected).toEqual({ color: 'blue' })
+
+      reconnectedGuest = await connect()
+      const reconnected = await emit(reconnectedGuest, 'reconnect-room', { code: code.toLowerCase() })
+
+      expect(reconnected.success).toBe(true)
+      expect(reconnected.code).toBe(code)
+      expect(reconnected.color).toBe('blue')
+      expect(reconnected.state.board[5][0]).toBe('red')
+      expect(reconnected.state.currentPlayer).toBe('blue')
+
+      const move = await emit(reconnectedGuest, 'make-move', { col: 1 })
+      expect(move.success).toBe(true)
+      expect(move.state.board[5][1]).toBe('blue')
+      expect(move.state.currentPlayer).toBe('red')
+    } finally {
+      closePair({ host, guest })
+      if (reconnectedGuest) {
+        reconnectedGuest.disconnect()
+        clients.delete(reconnectedGuest)
+      }
+    }
+  })
+
+  it('permite o anfitrião reconectar após uma queda', async () => {
+    const { host, guest, code } = await createRoomPair()
+    let reconnectedHost
+
+    try {
+      const disconnected = waitEvent(guest, 'player-disconnected')
+      host.disconnect()
+      expect(await disconnected).toEqual({ color: 'red' })
+
+      reconnectedHost = await connect()
+      const reconnected = await emit(reconnectedHost, 'reconnect-room', { code })
+
+      expect(reconnected.success).toBe(true)
+      expect(reconnected.code).toBe(code)
+      expect(reconnected.color).toBe('red')
+      expect(reconnected.state.currentPlayer).toBe('red')
+
+      const move = await emit(reconnectedHost, 'make-move', { col: 0 })
+      expect(move.success).toBe(true)
+      expect(move.state.board[5][0]).toBe('red')
+    } finally {
+      closePair({ host, guest })
+      if (reconnectedHost) {
+        reconnectedHost.disconnect()
+        clients.delete(reconnectedHost)
+      }
+    }
+  })
+
+  it('recusa reconexão quando a sala está cheia', async () => {
+    const { host, guest, code } = await createRoomPair()
+    const extra = await connect()
+
+    try {
+      const response = await emit(extra, 'reconnect-room', { code })
+
+      expect(response.success).toBe(false)
+      expect(response.error).toBe('Sala cheia')
+    } finally {
+      closePair({ host, guest })
+      extra.disconnect()
+      clients.delete(extra)
+    }
+  })
 })
