@@ -1,3 +1,4 @@
+import type { Socket } from 'socket.io-client'
 import type { 
   ClientToServerEvents, 
   ServerToClientEvents,
@@ -7,39 +8,13 @@ import type {
   RequestRematchResponse,
   ForfeitResponse,
   ReconnectRoomResponse,
-  StateUpdateEvent,
-  PlayerJoinedEvent,
-  PlayerDisconnectedEvent,
-  RematchRequestedEvent,
-  RematchStartedEvent,
-  ColorChangedEvent,
-  GameEndedEvent
 } from '../../shared/protocol'
+import type { GameState } from '../../shared/types'
 
-// Tipos para o socket.io client tipado
-export type TypedSocket = import('socket.io-client').Socket<
-  ServerToClientEvents,
-  ClientToServerEvents
->
+export type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 
-// Tipos de resposta simplificados para uso no frontend
-export type RoomResponse = CreateRoomResponse | JoinRoomResponse
-export type GameResponse = MakeMoveResponse | RequestRematchResponse | ForfeitResponse | ReconnectRoomResponse
-
-// Eventos de broadcast
-export type BroadcastEvent = 
-  | StateUpdateEvent 
-  | PlayerJoinedEvent 
-  | PlayerDisconnectedEvent 
-  | RematchRequestedEvent 
-  | RematchStartedEvent 
-  | ColorChangedEvent 
-  | GameEndedEvent
-
-// Estado da conexão
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
-// Tipos para o contexto do socket
 export interface SocketContextValue {
   socket: TypedSocket | null
   status: ConnectionStatus
@@ -47,12 +22,12 @@ export interface SocketContextValue {
   roomCode: string | null
   color: 'red' | 'blue' | null
   isHost: boolean
-  gameState: import('../../shared/types').GameState | null
-  createRoom: () => Promise<RoomResponse>
-  joinRoom: (code: string) => Promise<RoomResponse>
-  makeMove: (col: number) => Promise<GameResponse>
-  requestRematch: () => Promise<GameResponse>
-  forfeit: () => Promise<GameResponse>
+  gameState: GameState | null
+  createRoom: () => Promise<CreateRoomResponse>
+  joinRoom: (code: string) => Promise<JoinRoomResponse>
+  makeMove: (col: number) => Promise<MakeMoveResponse>
+  requestRematch: () => Promise<RequestRematchResponse>
+  forfeit: () => Promise<ForfeitResponse>
   reconnectRoom: (code: string) => Promise<ReconnectRoomResponse>
   disconnect: () => void
 }
