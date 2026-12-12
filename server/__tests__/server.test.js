@@ -213,8 +213,8 @@ describe('Servidor Socket.IO', () => {
     }
   })
 
-  it('detecta vitória e incrementa o placar', async () => {
-    const { host, guest } = await createRoomPair()
+  it('envia a vitória e a linha vencedora aos dois jogadores sem contar o placar duas vezes', async () => {
+    const { host, guest, code } = await createRoomPair()
 
     try {
       const moves = [
@@ -228,34 +228,62 @@ describe('Servidor Socket.IO', () => {
         expect(response.success).toBe(true)
       }
 
-      const stateUpdate = waitEvent(guest, 'state-update')
+      const hostStateUpdate = waitEvent(host, 'state-update')
+      const guestStateUpdate = waitEvent(guest, 'state-update')
       const final = await emit(host, 'make-move', { col: 3 })
-      const event = await stateUpdate
+      const [hostEvent, guestEvent] = await Promise.all([hostStateUpdate, guestStateUpdate])
 
       expect(final.success).toBe(true)
       expect(final.state.winner).toBe('red')
       expect(final.state.winningLine).toHaveLength(4)
       expect(final.state.scores).toEqual({ red: 1, blue: 0 })
-      expect(event.state.winner).toBe('red')
+      for (const event of [hostEvent, guestEvent]) {
+        expect(event.state.winner).toBe('red')
+        expect(event.state.winningLine).toEqual(final.state.winningLine)
+        expect(event.state.scores).toEqual({ red: 1, blue: 0 })
+      }
+
+      const repeatedMove = await emit(host, 'make-move', { col: 4 })
+      expect(repeatedMove.success).toBe(false)
+      expect(repeatedMove.error).toBe('Partida já terminou')
+
+      const currentState = await emit(host, 'reconnect-room', { code })
+      expect(currentState.state.board).toEqual(final.state.board)
+      expect(currentState.state.scores).toEqual({ red: 1, blue: 0 })
     } finally {
       closePair({ host, guest })
     }
   })
 
   it('detecta empate sem incrementar o placar', async () => {
-    const { host, guest } = await createRoomPair()
+    const { host, guest, code } = await createRoomPair()
 
     try {
       let last
       for (let i = 0; i < DRAW_MOVES.length; i++) {
         const socket = i % 2 === 0 ? host : guest
+        const isFinalMove = i === DRAW_MOVES.length - 1
+        const hostStateUpdate = waitEvent(host, 'state-update')
+        const guestStateUpdate = waitEvent(guest, 'state-update')
         last = await emit(socket, 'make-move', { col: DRAW_MOVES[i] })
         expect(last.success).toBe(true)
+        const events = await Promise.all([hostStateUpdate, guestStateUpdate])
+        if (isFinalMove) {
+          for (const event of events) {
+            expect(event.state.isDraw).toBe(true)
+            expect(event.state.winner).toBeNull()
+            expect(event.state.scores).toEqual({ red: 0, blue: 0 })
+          }
+        }
       }
 
       expect(last.state.isDraw).toBe(true)
       expect(last.state.winner).toBeNull()
       expect(last.state.scores).toEqual({ red: 0, blue: 0 })
+
+      const currentState = await emit(host, 'reconnect-room', { code })
+      expect(currentState.state.isDraw).toBe(true)
+      expect(currentState.state.scores).toEqual({ red: 0, blue: 0 })
     } finally {
       closePair({ host, guest })
     }
