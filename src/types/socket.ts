@@ -21,6 +21,7 @@ export interface SocketContextValue {
   status: ConnectionStatus
   error: string | null
   roomCode: string | null
+  localAddresses: string[]
   color: 'red' | 'blue' | null
   isHost: boolean
   gameState: GameState | null

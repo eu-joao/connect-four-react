@@ -81,6 +81,7 @@ export interface CreateRoomResponse extends BaseResponse {
   code?: string
   color?: Player
   state?: GameState
+  localAddresses?: string[]
   opponentConnected?: boolean
   paused?: boolean
   disconnectedColor?: Player | null
@@ -92,6 +93,7 @@ export interface JoinRoomResponse extends BaseResponse {
   code?: string
   color?: Player
   state?: GameState
+  localAddresses?: string[]
   opponentConnected?: boolean
   paused?: boolean
   disconnectedColor?: Player | null
@@ -130,6 +132,7 @@ export interface ReconnectRoomResponse extends BaseResponse {
   code?: string
   color?: Player
   state?: GameState
+  localAddresses?: string[]
   opponentConnected?: boolean
   paused?: boolean
   disconnectedColor?: Player | null

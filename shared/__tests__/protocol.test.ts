@@ -104,7 +104,8 @@ describe('Protocol types - verificação de tipagem', () => {
         type: 'create-room-response',
         code: 'ABCD',
         color: 'red',
-        state: {} as GameState
+        state: {} as GameState,
+        localAddresses: ['192.168.1.25']
       }
       expect(resp.success).toBe(true)
       expect(resp.code).toBe('ABCD')

@@ -4,6 +4,7 @@ import { LinkDisplay } from '../components/LinkDisplay'
 export function WaitingRoomPage() {
   const { 
     roomCode, 
+    localAddresses,
     color, 
     isHost, 
     opponentConnected,
@@ -37,7 +38,7 @@ export function WaitingRoomPage() {
             </p>
           </div>
 
-          <LinkDisplay code={roomCode} onCopy={() => {}} />
+          <LinkDisplay code={roomCode} localAddresses={localAddresses} />
 
           <div style={styles.statusSection}>
             {isHost ? (
