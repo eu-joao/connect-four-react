@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import QRCode from 'react-qr-code'
 
 interface LinkDisplayProps {
   code: string
@@ -82,6 +83,10 @@ export function LinkDisplay({ code, localAddresses }: LinkDisplayProps) {
           {copyError}. Selecione o link acima para copiá-lo manualmente.
         </p>
       )}
+      <div style={styles.qrContainer} role="img" aria-label={`Código QR do link da sala ${formatCode(code)}`}>
+        <QRCode value={url} size={160} bgColor="#ffffff" fgColor="#000000" />
+      </div>
+      <p style={styles.qrHint}>Aponte a câmera de outro dispositivo para entrar na sala.</p>
       <p style={styles.hint}>Código: <strong>{formatCode(code)}</strong></p>
     </div>
   )
@@ -128,6 +133,21 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     whiteSpace: 'nowrap',
     transition: 'background-color 0.2s',
+  },
+  qrContainer: {
+    marginTop: '1rem',
+    padding: '1rem',
+    backgroundColor: '#ffffff',
+    borderRadius: '8px',
+    border: '1px solid #bae6fd',
+    display: 'flex',
+    justifyContent: 'center',
+  },
+  qrHint: {
+    margin: '0.5rem 0 0',
+    fontSize: '0.8rem',
+    color: '#0369a1',
+    textAlign: 'center',
   },
   hint: {
     margin: '0.5rem 0 0',
