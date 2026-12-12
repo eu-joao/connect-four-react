@@ -317,15 +317,31 @@ describe('Servidor Socket.IO', () => {
         expect(response.success).toBe(true)
       }
 
+      const hostFinalState = waitEvent(host, 'state-update')
+      const guestFinalState = waitEvent(guest, 'state-update')
       const final = await emit(host, 'make-move', { col: 3 })
+      const finalEvents = await Promise.all([hostFinalState, guestFinalState])
       expect(final.state.winner).toBe('red')
       expect(final.state.scores).toEqual({ red: 1, blue: 0 })
+      for (const event of finalEvents) {
+        expect(event.state.winner).toBe('red')
+        expect(event.state.scores).toEqual({ red: 1, blue: 0 })
+      }
 
       const rematchRequested = waitEvent(guest, 'rematch-requested')
+      const hostPendingState = waitEvent(host, 'state-update')
+      const guestPendingState = waitEvent(guest, 'state-update')
       const hostRequest = await emit(host, 'request-rematch')
+      const [hostPendingEvent, guestPendingEvent] = await Promise.all([hostPendingState, guestPendingState])
 
       expect(hostRequest.success).toBe(true)
       expect(await rematchRequested).toEqual({ from: 'red' })
+      for (const event of [hostPendingEvent, guestPendingEvent]) {
+        expect(event.state.winner).toBe('red')
+        expect(event.state.board).toEqual(final.state.board)
+        expect(event.state.scores).toEqual({ red: 1, blue: 0 })
+        expect(event.state.rematchRequested).toEqual({ red: true, blue: false })
+      }
 
       const hostColor = waitEvent(host, 'color-changed')
       const guestColor = waitEvent(guest, 'color-changed')

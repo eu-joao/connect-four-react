@@ -189,6 +189,8 @@ export function createGameServer() {
 
         io.to(roomCode).emit('state-update', { state: room.state })
         io.to(roomCode).emit('rematch-started', { state: room.state })
+      } else {
+        io.to(roomCode).emit('state-update', { state: room.state })
       }
 
       callback({ success: true })
