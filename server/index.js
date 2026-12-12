@@ -387,6 +387,19 @@ export function createGameServer() {
 export function startServer(port = Number(process.env.PORT) || 3001) {
   const { httpServer } = createGameServer()
 
+  httpServer.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+      console.error(
+        `Erro: a porta ${port} já está em uso. ` +
+          'Outra cópia do servidor já está rodando: encerre-a (Ctrl+C no terminal dela) e tente de novo, ' +
+          'ou rode com outra porta, por exemplo PORT=3002 npm run dev:server.'
+      )
+    } else {
+      console.error(`Erro ao iniciar o servidor na porta ${port}: ${error.message}`)
+    }
+    process.exit(1)
+  })
+
   httpServer.listen(port, '0.0.0.0', () => {
     const address = httpServer.address()
     const actualPort = typeof address === 'object' && address ? address.port : port
