@@ -60,7 +60,7 @@ export function WaitingRoomPage() {
               <div style={styles.waiting}>
                 <span style={styles.statusDotConnected} />
                 <strong>Conectado à sala!</strong>
-                <p style={styles.hint}>Aguardando o anfitrião iniciar...</p>
+                <p style={styles.hint}>A partida começa quando o anfitrião fizer a primeira jogada.</p>
               </div>
             )}
           </div>

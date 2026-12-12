@@ -1,25 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { SocketProvider, useSocket } from './context/SocketContext'
 import { HomePage } from './pages/HomePage'
 import { WaitingRoomPage } from './pages/WaitingRoomPage'
 import { GamePage } from './pages/GamePage'
 
 function AppContent() {
-  const { roomCode, gameState, reconnectRoom } = useSocket()
-  const [currentPage, setCurrentPage] = useState<'home' | 'waiting' | 'game'>('home')
-
-  // Determina a página baseada no estado
-  useEffect(() => {
-    if (gameState && (gameState.winner !== null || gameState.isDraw || gameState.board.some((row) => row.some((cell) => cell !== null)))) {
-      // Se há jogadas no tabuleiro ou jogo terminou, vai para GamePage
-      setCurrentPage('game')
-    } else if (roomCode) {
-      // Se está em uma sala mas sem jogadas, fica no WaitingRoom
-      setCurrentPage('waiting')
-    } else {
-      setCurrentPage('home')
-    }
-  }, [roomCode, gameState])
+  const { roomCode, gameState, opponentConnected, reconnectRoom } = useSocket()
+  const gameHasStarted = gameState?.board.some((row) => row.some((cell) => cell !== null))
+  const gameHasEnded = gameState && (gameState.winner !== null || gameState.isDraw)
+  const currentPage = gameState && (opponentConnected || gameHasStarted || gameHasEnded)
+    ? 'game'
+    : roomCode
+      ? 'waiting'
+      : 'home'
 
   // Tenta reconectar se há roomCode na URL
   useEffect(() => {
