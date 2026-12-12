@@ -16,7 +16,7 @@ export type {
   GameState,
   MoveResult,
   RoomInfo
-} from './types'
+} from './types.ts'
 
 export {
   ROWS,
@@ -26,7 +26,7 @@ export {
   INITIAL_SCORES,
   INITIAL_REMATCH,
   otherPlayer
-} from './types'
+} from './types.ts'
 
 // Board
 export {
@@ -39,13 +39,13 @@ export {
   cloneBoard,
   getCell,
   setCell
-} from './board'
+} from './board.ts'
 
 // Win detection
 export {
   checkWin,
   checkDraw
-} from './win'
+} from './win.ts'
 
 // Game state
 export {
@@ -55,7 +55,7 @@ export {
   requestRematch,
   forfeit,
   resetRematchRequest
-} from './game'
+} from './game.ts'
 
 // Protocolo de rede (Socket.IO)
 export type {
@@ -92,4 +92,4 @@ export type {
   // Server room types
   Room,
   ServerState
-} from './protocol'
+} from './protocol.ts'

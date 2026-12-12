@@ -90,6 +90,7 @@ describe('Servidor Socket.IO', () => {
       expect(response.success).toBe(true)
       expect(response.code).toMatch(/^[A-Z2-9]{4}$/)
       expect(response.color).toBe('red')
+      expect(response.opponentConnected).toBe(false)
       expect(response.state.board).toHaveLength(6)
       expect(response.state.board[0]).toHaveLength(7)
       expect(response.state.currentPlayer).toBe('red')
@@ -106,12 +107,15 @@ describe('Servidor Socket.IO', () => {
 
     try {
       const created = await emit(host, 'create-room')
-      const playerJoined = waitEvent(host, 'player-joined')
+      const hostPlayerJoined = waitEvent(host, 'player-joined')
+      const guestPlayerJoined = waitEvent(guest, 'player-joined')
       const joined = await emit(guest, 'join-room', { code: created.code })
 
       expect(joined.success).toBe(true)
       expect(joined.color).toBe('blue')
-      expect(await playerJoined).toEqual({ color: 'blue' })
+      expect(joined.opponentConnected).toBe(true)
+      const joinedEvents = await Promise.all([hostPlayerJoined, guestPlayerJoined])
+      expect(joinedEvents).toEqual([{ color: 'blue' }, { color: 'blue' }])
     } finally {
       host.disconnect()
       guest.disconnect()
@@ -143,34 +147,45 @@ describe('Servidor Socket.IO', () => {
     const { host, guest } = await createRoomPair()
 
     try {
-      const stateUpdate = waitEvent(guest, 'state-update')
+      const hostStateUpdate = waitEvent(host, 'state-update')
+      const guestStateUpdate = waitEvent(guest, 'state-update')
       const response = await emit(host, 'make-move', { col: 3 })
-      const event = await stateUpdate
+      const [hostEvent, guestEvent] = await Promise.all([hostStateUpdate, guestStateUpdate])
 
       expect(response.success).toBe(true)
       expect(response.state.board[5][3]).toBe('red')
       expect(response.state.currentPlayer).toBe('blue')
-      expect(event.state.board[5][3]).toBe('red')
-      expect(event.state.currentPlayer).toBe('blue')
+      for (const event of [hostEvent, guestEvent]) {
+        expect(event.state.board[5][3]).toBe('red')
+        expect(event.state.currentPlayer).toBe('blue')
+      }
     } finally {
       closePair({ host, guest })
     }
   })
 
   it('recusa jogada fora do turno e coluna inexistente', async () => {
-    const { host, guest } = await createRoomPair()
+    const { host, guest, code } = await createRoomPair()
 
     try {
       await emit(host, 'make-move', { col: 0 })
 
+      const beforeOutOfTurn = await emit(host, 'reconnect-room', { code })
       const outOfTurn = await emit(host, 'make-move', { col: 1 })
       expect(outOfTurn.success).toBe(false)
       expect(outOfTurn.error).toBe('Não é sua vez')
+      const afterOutOfTurn = await emit(host, 'reconnect-room', { code })
+      expect(afterOutOfTurn.state.board).toEqual(beforeOutOfTurn.state.board)
+      expect(afterOutOfTurn.state.currentPlayer).toBe(beforeOutOfTurn.state.currentPlayer)
 
       for (const col of [7, -1]) {
+        const beforeInvalidColumn = await emit(host, 'reconnect-room', { code })
         const invalid = await emit(guest, 'make-move', { col })
         expect(invalid.success).toBe(false)
         expect(invalid.error).toBe('Jogada inválida')
+        const afterInvalidColumn = await emit(host, 'reconnect-room', { code })
+        expect(afterInvalidColumn.state.board).toEqual(beforeInvalidColumn.state.board)
+        expect(afterInvalidColumn.state.currentPlayer).toBe(beforeInvalidColumn.state.currentPlayer)
       }
     } finally {
       closePair({ host, guest })
@@ -178,7 +193,7 @@ describe('Servidor Socket.IO', () => {
   })
 
   it('recusa jogada em coluna cheia', async () => {
-    const { host, guest } = await createRoomPair()
+    const { host, guest, code } = await createRoomPair()
 
     try {
       for (let i = 0; i < 6; i++) {
@@ -186,9 +201,13 @@ describe('Servidor Socket.IO', () => {
         expect(response.success).toBe(true)
       }
 
+      const beforeFullColumn = await emit(host, 'reconnect-room', { code })
       const full = await emit(host, 'make-move', { col: 0 })
       expect(full.success).toBe(false)
       expect(full.error).toBe('Jogada inválida')
+      const afterFullColumn = await emit(host, 'reconnect-room', { code })
+      expect(afterFullColumn.state.board).toEqual(beforeFullColumn.state.board)
+      expect(afterFullColumn.state.currentPlayer).toBe(beforeFullColumn.state.currentPlayer)
     } finally {
       closePair({ host, guest })
     }
@@ -377,11 +396,16 @@ describe('Servidor Socket.IO', () => {
 
     try {
       const created = await emit(host, 'create-room')
+      const hostPlayerJoined = waitEvent(host, 'player-joined')
+      const guestPlayerJoined = waitEvent(guest, 'player-joined')
       const joined = await emit(guest, 'reconnect-room', { code: created.code.toLowerCase() })
 
       expect(joined.success).toBe(true)
       expect(joined.code).toBe(created.code)
       expect(joined.color).toBe('blue')
+      expect(joined.opponentConnected).toBe(true)
+      const joinedEvents = await Promise.all([hostPlayerJoined, guestPlayerJoined])
+      expect(joinedEvents).toEqual([{ color: 'blue' }, { color: 'blue' }])
 
       const hostMove = await emit(host, 'make-move', { col: 0 })
       expect(hostMove.success).toBe(true)
@@ -410,13 +434,18 @@ describe('Servidor Socket.IO', () => {
       expect(await disconnected).toEqual({ color: 'blue' })
 
       reconnectedGuest = await connect()
+      const hostPlayerJoined = waitEvent(host, 'player-joined')
+      const guestPlayerJoined = waitEvent(reconnectedGuest, 'player-joined')
       const reconnected = await emit(reconnectedGuest, 'reconnect-room', { code: code.toLowerCase() })
 
       expect(reconnected.success).toBe(true)
       expect(reconnected.code).toBe(code)
       expect(reconnected.color).toBe('blue')
+      expect(reconnected.opponentConnected).toBe(true)
       expect(reconnected.state.board[5][0]).toBe('red')
       expect(reconnected.state.currentPlayer).toBe('blue')
+      const joinedEvents = await Promise.all([hostPlayerJoined, guestPlayerJoined])
+      expect(joinedEvents).toEqual([{ color: 'blue' }, { color: 'blue' }])
 
       const move = await emit(reconnectedGuest, 'make-move', { col: 1 })
       expect(move.success).toBe(true)

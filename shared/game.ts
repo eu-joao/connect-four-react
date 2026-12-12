@@ -1,10 +1,10 @@
 /**
  * Estado do jogo - orquestra board, win detection, scores, rematch
  */
-import type { GameState, Player, MoveResult } from './types'
-import { createBoard, isValidMove, dropDisc, cloneBoard } from './board'
-import { checkWin, checkDraw } from './win'
-import { INITIAL_SCORES, INITIAL_REMATCH, otherPlayer } from './types'
+import type { GameState, Player, MoveResult } from './types.ts'
+import { createBoard, isValidMove, dropDisc, cloneBoard } from './board.ts'
+import { checkWin, checkDraw } from './win.ts'
+import { INITIAL_SCORES, INITIAL_REMATCH, otherPlayer } from './types.ts'
 
 /**
  * Cria estado inicial do jogo

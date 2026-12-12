@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useSocket } from '../context/SocketContext'
 import { LinkDisplay } from '../components/LinkDisplay'
 
@@ -7,21 +6,11 @@ export function WaitingRoomPage() {
     roomCode, 
     color, 
     isHost, 
-    gameState, 
+    opponentConnected,
     status, 
     error, 
     disconnect 
   } = useSocket()
-  const [opponentConnected, setOpponentConnected] = useState(false)
-
-  // Detecta se o adversário entrou
-  useEffect(() => {
-    if (isHost && gameState) {
-      setOpponentConnected(true)
-    } else if (!isHost && gameState) {
-      setOpponentConnected(true)
-    }
-  }, [isHost, gameState])
 
   if (!roomCode) return null
 
@@ -71,7 +60,7 @@ export function WaitingRoomPage() {
               <div style={styles.waiting}>
                 <span style={styles.statusDotConnected} />
                 <strong>Conectado à sala!</strong>
-                <p style={styles.hint}>Aguardando o anfitrião iniciar...</p>
+                <p style={styles.hint}>A partida começa quando o anfitrião fizer a primeira jogada.</p>
               </div>
             )}
           </div>

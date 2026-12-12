@@ -17,7 +17,7 @@ import {
   otherPlayer,
   type Player,
   type GameState
-} from '../index'
+} from '../index.ts'
 
 describe('Motor de regras - Connect Four', () => {
   let state: GameState

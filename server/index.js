@@ -81,7 +81,7 @@ export function createGameServer() {
       socket.data.color = 'red'
 
       console.log(`Sala criada: ${code} por ${socket.id}`)
-      callback({ success: true, code, color: 'red', state: room.state })
+      callback({ success: true, code, color: 'red', state: room.state, opponentConnected: false })
     })
 
     // Entrar na sala
@@ -102,12 +102,15 @@ export function createGameServer() {
 
       console.log(`Jogador entrou na sala ${room.code}: ${socket.id} (blue)`)
 
-      // Notifica o anfitrião que o convidado entrou
-      if (room.sockets.red) {
-        io.to(room.sockets.red).emit('player-joined', { color: 'blue' })
-      }
+      io.to(room.code).emit('player-joined', { color: 'blue' })
 
-      callback({ success: true, code: room.code, color: 'blue', state: room.state })
+      callback({
+        success: true,
+        code: room.code,
+        color: 'blue',
+        state: room.state,
+        opponentConnected: Boolean(room.sockets.red),
+      })
     })
 
     // Jogada
@@ -244,8 +247,20 @@ export function createGameServer() {
       socket.data.roomCode = room.code
       socket.data.color = color
 
+      const opponentColor = otherPlayer(color)
+      const opponentSocketId = room.sockets[opponentColor]
+      if (opponentSocketId) {
+        io.to(room.code).emit('player-joined', { color })
+      }
+
       console.log(`Jogador conectou na sala ${room.code}: ${socket.id} (${color})`)
-      callback({ success: true, code: room.code, color, state: room.state })
+      callback({
+        success: true,
+        code: room.code,
+        color,
+        state: room.state,
+        opponentConnected: Boolean(opponentSocketId),
+      })
     })
 
     // Desconexão

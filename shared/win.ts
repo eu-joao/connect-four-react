@@ -1,8 +1,8 @@
 /**
  * Detecção de vitória - verifica 4 em linha nas 4 direções
  */
-import type { Board, Player, Position } from './types'
-import { ROWS, COLS, WIN_LENGTH } from './types'
+import type { Board, Player, Position } from './types.ts'
+import { ROWS, COLS, WIN_LENGTH } from './types.ts'
 
 // Direções: [deltaRow, deltaCol]
 // Horizontal: [0, 1], Vertical: [1, 0], Diagonal \: [1, 1], Diagonal /: [1, -1]
