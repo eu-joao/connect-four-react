@@ -41,6 +41,7 @@ interface SocketContextValue {
   status: ConnectionStatus
   error: string | null
   roomCode: string | null
+  localAddresses: string[]
   color: 'red' | 'blue' | null
   isHost: boolean
   gameState: GameState | null
@@ -59,13 +60,17 @@ interface SocketContextValue {
 
 const SocketContext = createContext<SocketContextValue | null>(null)
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001'
+const defaultServerUrl = typeof window === 'undefined'
+  ? 'http://localhost:3001'
+  : `${window.location.protocol}//${window.location.hostname}:3001`
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || defaultServerUrl
 
 export function SocketProvider({ children }: { children: ReactNode }) {
   const [socket, setSocket] = useState<TypedSocket | null>(null)
   const [status, setStatus] = useState<ConnectionStatus>('disconnected')
   const [error, setError] = useState<string | null>(null)
   const [roomCode, setRoomCode] = useState<string | null>(null)
+  const [localAddresses, setLocalAddresses] = useState<string[]>([])
   const [color, setColor] = useState<'red' | 'blue' | null>(null)
   const [isHost, setIsHost] = useState(false)
   const [gameState, setGameState] = useState<GameState | null>(null)
@@ -103,6 +108,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
             setColor(response.color ?? null)
             setIsHost(response.color === 'red')
             setGameState(response.state ?? null)
+            setLocalAddresses(response.localAddresses ?? [])
             setOpponentConnected(response.opponentConnected ?? false)
             setPaused(response.paused ?? false)
             setDisconnectedColor(response.disconnectedColor ?? null)
@@ -208,6 +214,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setColor(response.color ?? null)
           setIsHost(true)
           setGameState(response.state ?? null)
+          setLocalAddresses(response.localAddresses ?? [])
           setOpponentConnected(response.opponentConnected ?? false)
           setPaused(response.paused ?? false)
           setDisconnectedColor(response.disconnectedColor ?? null)
@@ -232,6 +239,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setColor(response.color ?? null)
           setIsHost(false)
           setGameState(response.state ?? null)
+          setLocalAddresses(response.localAddresses ?? [])
           setOpponentConnected(response.opponentConnected ?? false)
           setPaused(response.paused ?? false)
           setDisconnectedColor(response.disconnectedColor ?? null)
@@ -304,6 +312,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setColor(response.color ?? null)
           setIsHost(response.color === 'red')
           setGameState(response.state ?? null)
+          setLocalAddresses(response.localAddresses ?? [])
           setOpponentConnected(response.opponentConnected ?? false)
           setPaused(response.paused ?? false)
           setDisconnectedColor(response.disconnectedColor ?? null)
@@ -325,6 +334,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       }
 
       setRoomCode(null)
+      setLocalAddresses([])
       setColor(null)
       setIsHost(false)
       setGameState(null)
@@ -366,6 +376,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     status,
     error,
     roomCode,
+    localAddresses,
     color,
     isHost,
     gameState,

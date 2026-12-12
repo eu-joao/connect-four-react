@@ -100,6 +100,8 @@ describe('Servidor Socket.IO', () => {
       expect(response.success).toBe(true)
       expect(response.code).toMatch(/^[A-Z2-9]{4}$/)
       expect(response.color).toBe('red')
+      expect(response.localAddresses).toEqual(expect.any(Array))
+      expect(response.localAddresses.every(address => typeof address === 'string')).toBe(true)
       expect(response.opponentConnected).toBe(false)
       expect(response.state.board).toHaveLength(6)
       expect(response.state.board[0]).toHaveLength(7)
