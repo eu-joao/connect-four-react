@@ -28,8 +28,8 @@ import type {
   // Server
   Room,
   ServerState
-} from '../protocol'
-import type { GameState } from '../types'
+} from '../protocol.ts'
+import type { GameState } from '../types.ts'
 
 describe('Protocol types - verificação de tipagem', () => {
   describe('Client -> Server requests', () => {

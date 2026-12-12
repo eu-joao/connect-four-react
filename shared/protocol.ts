@@ -5,7 +5,7 @@
  * Cliente e servidor importam os mesmos tipos - sem 'any'.
  */
 
-import type { Player, GameState } from './types'
+import type { Player, GameState } from './types.ts'
 
 // ============================================
 // EVENTOS: Cliente -> Servidor
@@ -69,6 +69,7 @@ export interface CreateRoomResponse extends BaseResponse {
   code?: string
   color?: Player
   state?: GameState
+  opponentConnected?: boolean
 }
 
 /** Resposta de entrada na sala */
@@ -77,6 +78,7 @@ export interface JoinRoomResponse extends BaseResponse {
   code?: string
   color?: Player
   state?: GameState
+  opponentConnected?: boolean
 }
 
 /** Resposta de jogada */
@@ -102,6 +104,7 @@ export interface ReconnectRoomResponse extends BaseResponse {
   code?: string
   color?: Player
   state?: GameState
+  opponentConnected?: boolean
 }
 
 /** União de todas as respostas do servidor */

@@ -1,8 +1,8 @@
 /**
  * Lógica do tabuleiro - funções puras para manipulação do board
  */
-import type { Board, Cell, Player } from './types'
-import { ROWS, COLS } from './types'
+import type { Board, Cell, Player } from './types.ts'
+import { ROWS, COLS } from './types.ts'
 
 /**
  * Cria um tabuleiro vazio (6 linhas x 7 colunas)

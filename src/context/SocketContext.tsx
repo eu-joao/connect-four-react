@@ -39,6 +39,7 @@ interface SocketContextValue {
   color: 'red' | 'blue' | null
   isHost: boolean
   gameState: GameState | null
+  opponentConnected: boolean
   createRoom: () => Promise<CreateRoomResponse>
   joinRoom: (code: string) => Promise<JoinRoomResponse>
   makeMove: (col: number) => Promise<MakeMoveResponse>
@@ -60,6 +61,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [color, setColor] = useState<'red' | 'blue' | null>(null)
   const [isHost, setIsHost] = useState(false)
   const [gameState, setGameState] = useState<GameState | null>(null)
+  const [opponentConnected, setOpponentConnected] = useState(false)
   
   const socketRef = useRef<TypedSocket | null>(null)
   const reconnectCodeRef = useRef<string | null>(null)
@@ -91,6 +93,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
             setColor(response.color ?? null)
             setIsHost(response.color === 'red')
             setGameState(response.state ?? null)
+            setOpponentConnected(response.opponentConnected ?? false)
           } else {
             reconnectCodeRef.current = null
           }
@@ -119,10 +122,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     newSocket.on('player-joined', ({ color: playerColor }: PlayerJoinedEvent) => {
       console.log('Jogador entrou:', playerColor)
+      setOpponentConnected(true)
     })
 
     newSocket.on('player-disconnected', ({ color: playerColor }: PlayerDisconnectedEvent) => {
       console.log('Jogador desconectou:', playerColor)
+      setOpponentConnected(false)
       setError(`O jogador ${playerColor === 'red' ? 'vermelho' : 'azul'} desconectou. Aguardando reconexão...`)
     })
 
@@ -174,6 +179,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setColor(response.color ?? null)
           setIsHost(true)
           setGameState(response.state ?? null)
+          setOpponentConnected(response.opponentConnected ?? false)
           reconnectCodeRef.current = response.code ?? null
         } else {
           setError(response.error ?? 'Erro ao criar sala')
@@ -195,6 +201,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setColor(response.color ?? null)
           setIsHost(false)
           setGameState(response.state ?? null)
+          setOpponentConnected(response.opponentConnected ?? false)
           reconnectCodeRef.current = response.code ?? null
         } else {
           setError(response.error ?? 'Erro ao entrar na sala')
@@ -252,6 +259,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setColor(response.color ?? null)
           setIsHost(response.color === 'red')
           setGameState(response.state ?? null)
+          setOpponentConnected(response.opponentConnected ?? false)
           reconnectCodeRef.current = response.code ?? null
         } else {
           setError(response.error ?? 'Erro ao reconectar')
@@ -272,6 +280,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     setColor(null)
     setIsHost(false)
     setGameState(null)
+    setOpponentConnected(false)
     reconnectCodeRef.current = null
     setError(null)
   }, [])
@@ -284,6 +293,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     color,
     isHost,
     gameState,
+    opponentConnected,
     createRoom,
     joinRoom,
     makeMove,
