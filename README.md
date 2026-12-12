@@ -70,3 +70,4 @@ npm run build
 - **O outro dispositivo não abre a página:** confirme que os dois estão na mesma rede Wi-Fi e use o endereço `192.168...` impresso no terminal, não `localhost`.
 - **A página abre, mas o jogo não conecta:** libere as portas `5173` e `3001` no firewall da máquina que hospeda o servidor.
 - **Não consigo copiar o link:** em HTTP na rede local, o navegador pode bloquear a cópia automática. Selecione o texto do link e copie manualmente.
+- **O terminal diz que a porta 3001 já está em uso:** outra cópia do servidor ainda está aberta. Encerre o `npm run dev:all` anterior com Ctrl+C no terminal dele e rode o comando de novo. Enquanto a outra cópia estiver aberta, use o endereço dela (`http://localhost:5173`) em vez de abrir outra.
