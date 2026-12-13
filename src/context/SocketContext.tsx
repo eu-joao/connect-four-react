@@ -1,16 +1,12 @@
 import { 
-  createContext, 
-  useContext, 
   useEffect, 
   useRef, 
   useState, 
   useCallback,
   ReactNode 
 } from 'react'
-import { io, Socket } from 'socket.io-client'
+import { io } from 'socket.io-client'
 import type { 
-  ClientToServerEvents, 
-  ServerToClientEvents,
   CreateRoomResponse,
   JoinRoomResponse,
   MakeMoveResponse,
@@ -31,34 +27,8 @@ import type {
 } from '@shared/protocol'
 import type { GameState } from '@shared/types'
 import type { Player } from '@shared/types'
-
-type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>
-
-type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
-
-interface SocketContextValue {
-  socket: TypedSocket | null
-  status: ConnectionStatus
-  error: string | null
-  roomCode: string | null
-  localAddresses: string[]
-  color: 'red' | 'blue' | null
-  isHost: boolean
-  gameState: GameState | null
-  opponentConnected: boolean
-  paused: boolean
-  disconnectedColor: Player | null
-  createRoom: () => Promise<CreateRoomResponse>
-  joinRoom: (code: string) => Promise<JoinRoomResponse>
-  makeMove: (col: number) => Promise<MakeMoveResponse>
-  requestRematch: () => Promise<RequestRematchResponse>
-  forfeit: () => Promise<ForfeitResponse>
-  claimWin: () => Promise<ClaimWinResponse>
-  reconnectRoom: (code: string) => Promise<ReconnectRoomResponse>
-  leaveRoom: () => Promise<LeaveRoomResponse>
-}
-
-const SocketContext = createContext<SocketContextValue | null>(null)
+import type { ConnectionStatus, SocketContextValue, TypedSocket } from '../types/socket'
+import { SocketContext } from './socket-context'
 
 const defaultServerUrl = typeof window === 'undefined'
   ? 'http://localhost:3001'
@@ -394,12 +364,4 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   }
 
   return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>
-}
-
-export function useSocket() {
-  const context = useContext(SocketContext)
-  if (!context) {
-    throw new Error('useSocket deve ser usado dentro de SocketProvider')
-  }
-  return context
 }

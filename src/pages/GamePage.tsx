@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSocket } from '../context/SocketContext'
+import { useSocket } from '../context/useSocket'
 import type { Position } from '@shared/types'
 
 export function GamePage() {
