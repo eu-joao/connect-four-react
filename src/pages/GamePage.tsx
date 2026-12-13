@@ -302,7 +302,7 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
   },
   main: { flex: 1, padding: '1rem', display: 'flex', justifyContent: 'center' },
-  gameArea: { width: '100%', maxWidth: '500px' },
+  gameArea: { width: '100%', maxWidth: '500px', minWidth: 0 },
   statusBar: { 
     padding: '0.75rem 1rem', 
     backgroundColor: '#fff', 
@@ -318,10 +318,12 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#1e293b',
   },
   dot: { width: '10px', height: '10px', borderRadius: '50%' },
-  boardWrapper: { overflowX: 'auto' },
+  boardWrapper: { width: '100%' },
   board: { 
     display: 'flex', 
     gap: '4px', 
+    width: '100%',
+    boxSizing: 'border-box',
     backgroundColor: '#1e40af', 
     borderRadius: '8px', 
     padding: '8px',
@@ -329,6 +331,8 @@ const styles: Record<string, React.CSSProperties> = {
   column: { 
     display: 'flex', 
     flexDirection: 'column', 
+    flex: '0 1 56px',
+    minWidth: 0,
     gap: '4px', 
     backgroundColor: 'transparent',
     border: 'none',
@@ -349,8 +353,8 @@ const styles: Record<string, React.CSSProperties> = {
     transition: 'opacity 0.1s',
   },
   cell: { 
-    width: '56px', 
-    height: '56px', 
+    width: '100%', 
+    aspectRatio: '1', 
     borderRadius: '50%', 
     border: '2px solid #1e3a8a',
     boxSizing: 'border-box',
