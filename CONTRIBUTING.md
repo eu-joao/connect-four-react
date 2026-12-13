@@ -10,11 +10,19 @@ Adotamos Trunk-Based Development:
 - Abra PRs diretamente para `main` e aguarde os checks e a revisão humana antes do merge.
 - Faça merge assim que a alteração estiver pronta e exclua a branch após o merge.
 - Evite branches de integração ou desenvolvimento de longa duração.
-- Use tags para marcar versões, quando necessário.
+- Não crie tags manualmente. O release-please abre o PR de release e cria a tag ao fazer o merge.
 
 ## Commits
 
 Use Conventional Commits, em português e no imperativo. Tipos comuns: `feat`, `fix`, `docs`, `refactor`, `test` e `chore`.
+
+## Releases
+
+As versões e o changelog são gerados pelo release-please a partir dos Conventional Commits na `main`. A automação abre um PR de release com a nova versão e o changelog. Faça o merge quando a versão estiver pronta; a tag e o GitHub Release são criados na sequência.
+
+O workflow reutilizável fica no repositório `eu-joao/devops`. Aqui ficam apenas o chamador e os arquivos de configuração.
+
+Não edite `version.txt`, `CHANGELOG.md` nem `.release-please-manifest.json` à mão. As seções do changelog estão em `release-please-config.json`: `feat` em Adicionado, `fix` em Corrigido e `docs` em Documentação.
 
 ## Pull requests
 
