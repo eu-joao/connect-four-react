@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSocket } from '../context/SocketContext'
+import { useSocket } from '../context/useSocket'
 import type { Position } from '@shared/types'
 
 export function GamePage() {
@@ -126,8 +126,8 @@ export function GamePage() {
         </div>
       </header>
 
-      <main style={styles.main}>
-        <div style={styles.gameArea}>
+      <main className="flex flex-1 justify-center p-4">
+        <div className="w-full min-w-0 max-w-[500px]">
           {/* Status da partida */}
           <div style={styles.statusBar}>
             <div style={styles.turnIndicator}>
@@ -140,34 +140,36 @@ export function GamePage() {
           </div>
 
           {/* Tabuleiro */}
-          <div style={styles.boardWrapper}>
-            <div style={styles.board} role="grid" aria-label="Tabuleiro Connect Four">
-              {Array.from({ length: 7 }).map((_, col) => (
-                <button
-                  key={col}
-                  onClick={() => handleCellClick(col)}
-                  disabled={paused || gameState.winner !== null || gameState.isDraw || gameState.currentPlayer !== color || gameState.board[0][col] !== null}
-                  style={{
-                    ...styles.column,
-                    opacity: paused || gameState.board[0][col] !== null || gameState.currentPlayer !== color ? 0.5 : 1,
-                  }}
-                  aria-label={`Coluna ${col + 1}${gameState.board[0][col] !== null ? ' (cheia)' : ''}`}
-                >
-                  <div style={styles.columnHover} />
-                  {Array.from({ length: 6 }).map((_, row) => (
-                    <div
-                      key={row}
-                      style={{
-                        ...styles.cell,
-                        backgroundColor: getCellColor(gameState.board[row][col], `${row}-${col}`, winningCells),
-                      }}
-                      role="gridcell"
-                      aria-label={`Linha ${row + 1}, Coluna ${col + 1}: ${getCellAriaLabel(gameState.board[row][col])}`}
-                    />
-                  ))}
-                </button>
-              ))}
-            </div>
+          <div
+            className="mx-auto flex w-full max-w-[432px] gap-1 rounded-[8px] bg-[#1e40af] p-2"
+            role="grid"
+            aria-label="Tabuleiro Connect Four"
+          >
+            {Array.from({ length: 7 }).map((_, col) => (
+              <button
+                key={col}
+                onClick={() => handleCellClick(col)}
+                disabled={paused || gameState.winner !== null || gameState.isDraw || gameState.currentPlayer !== color || gameState.board[0][col] !== null}
+                className="relative flex min-w-0 grow-0 shrink basis-14 cursor-pointer flex-col gap-1 border-0 bg-transparent p-0 transition-opacity duration-200"
+                style={{
+                  opacity: paused || gameState.board[0][col] !== null || gameState.currentPlayer !== color ? 0.5 : 1,
+                }}
+                aria-label={`Coluna ${col + 1}${gameState.board[0][col] !== null ? ' (cheia)' : ''}`}
+              >
+                <div className="absolute inset-0 rounded-[4px] bg-white/10 opacity-0 transition-opacity duration-100" />
+                {Array.from({ length: 6 }).map((_, row) => (
+                  <div
+                    key={row}
+                    className="aspect-square w-full rounded-full border-2 border-[#1e3a8a] transition-colors duration-200"
+                    style={{
+                      backgroundColor: getCellColor(gameState.board[row][col], `${row}-${col}`, winningCells),
+                    }}
+                    role="gridcell"
+                    aria-label={`Linha ${row + 1}, Coluna ${col + 1}: ${getCellAriaLabel(gameState.board[row][col])}`}
+                  />
+                ))}
+              </button>
+            ))}
           </div>
 
           {/* Legenda */}
@@ -301,8 +303,6 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '6px',
     cursor: 'pointer',
   },
-  main: { flex: 1, padding: '1rem', display: 'flex', justifyContent: 'center' },
-  gameArea: { width: '100%', maxWidth: '500px' },
   statusBar: { 
     padding: '0.75rem 1rem', 
     backgroundColor: '#fff', 
@@ -318,44 +318,6 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#1e293b',
   },
   dot: { width: '10px', height: '10px', borderRadius: '50%' },
-  boardWrapper: { overflowX: 'auto' },
-  board: { 
-    display: 'flex', 
-    gap: '4px', 
-    backgroundColor: '#1e40af', 
-    borderRadius: '8px', 
-    padding: '8px',
-  },
-  column: { 
-    display: 'flex', 
-    flexDirection: 'column', 
-    gap: '4px', 
-    backgroundColor: 'transparent',
-    border: 'none',
-    padding: 0,
-    cursor: 'pointer',
-    transition: 'opacity 0.2s',
-    position: 'relative',
-  },
-  columnHover: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: '4px',
-    opacity: 0,
-    transition: 'opacity 0.1s',
-  },
-  cell: { 
-    width: '56px', 
-    height: '56px', 
-    borderRadius: '50%', 
-    border: '2px solid #1e3a8a',
-    boxSizing: 'border-box',
-    transition: 'background-color 0.2s',
-  },
   legend: { 
     display: 'flex', 
     justifyContent: 'center', 

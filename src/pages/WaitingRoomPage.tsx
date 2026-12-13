@@ -1,4 +1,4 @@
-import { useSocket } from '../context/SocketContext'
+import { useSocket } from '../context/useSocket'
 import { LinkDisplay } from '../components/LinkDisplay'
 
 export function WaitingRoomPage() {

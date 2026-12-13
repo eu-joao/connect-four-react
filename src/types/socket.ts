@@ -9,8 +9,9 @@ import type {
   ForfeitResponse,
   LeaveRoomResponse,
   ReconnectRoomResponse,
+  ClaimWinResponse,
 } from '../../shared/protocol'
-import type { GameState } from '../../shared/types'
+import type { GameState, Player } from '../../shared/types'
 
 export type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>
 
@@ -25,11 +26,15 @@ export interface SocketContextValue {
   color: 'red' | 'blue' | null
   isHost: boolean
   gameState: GameState | null
+  opponentConnected: boolean
+  paused: boolean
+  disconnectedColor: Player | null
   createRoom: () => Promise<CreateRoomResponse>
   joinRoom: (code: string) => Promise<JoinRoomResponse>
   makeMove: (col: number) => Promise<MakeMoveResponse>
   requestRematch: () => Promise<RequestRematchResponse>
   forfeit: () => Promise<ForfeitResponse>
-  leaveRoom: () => Promise<LeaveRoomResponse>
+  claimWin: () => Promise<ClaimWinResponse>
   reconnectRoom: (code: string) => Promise<ReconnectRoomResponse>
+  leaveRoom: () => Promise<LeaveRoomResponse>
 }

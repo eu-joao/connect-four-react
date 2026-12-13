@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { SocketProvider, useSocket } from './context/SocketContext'
+import { SocketProvider } from './context/SocketContext'
+import { useSocket } from './context/useSocket'
 import { HomePage } from './pages/HomePage'
 import { WaitingRoomPage } from './pages/WaitingRoomPage'
 import { GamePage } from './pages/GamePage'
