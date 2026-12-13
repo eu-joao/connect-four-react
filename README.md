@@ -52,6 +52,16 @@ npm test
 npm run build
 ```
 
+## Releases
+
+As versões e o changelog são gerados automaticamente pelo [release-please](https://github.com/googleapis/release-please) a partir dos commits na `main`.
+
+- A versão do projeto fica em `version.txt`.
+- O histórico de mudanças fica em `CHANGELOG.md`.
+- A automação abre um PR de release. Ao fazer o merge, ela cria a tag e o GitHub Release.
+- Os commits seguem Conventional Commits. `feat`, `fix` e `docs` aparecem no changelog nas seções Adicionado, Corrigido e Documentação.
+- As regras ficam em `release-please-config.json`. A primeira release será `0.1.0`.
+
 ## Estrutura
 
 - `src/` — interface React

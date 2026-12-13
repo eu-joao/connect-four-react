@@ -1,0 +1,14 @@
+{
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "initial-version": "0.1.0",
+      "bump-minor-pre-major": true,
+      "changelog-sections": [
+        { "type": "feat", "section": "Adicionado" },
+        { "type": "fix", "section": "Corrigido" },
+        { "type": "docs", "section": "Documentação" }
+      ]
+    }
+  }
+}
