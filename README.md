@@ -6,7 +6,7 @@ Uma pessoa hospeda o servidor na própria máquina. A outra entra pelo link, pel
 
 ## Pré-requisitos
 
-- Node.js 18 ou superior
+- Node.js 22 ou superior
 - npm
 
 ## Instalação
