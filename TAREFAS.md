@@ -214,9 +214,10 @@ As issues pai são de acompanhamento. O trabalho executável fica nas subissues,
   - Aceite: o job passa em um pull request; o markdownlint existente continua funcionando; nenhum segredo é necessário.
   - Depende: WEB-17.
 
-- [ ] **WEB-21 — Escrever o README e validar em dois dispositivos** `P1` `documentation`
+- [x] **WEB-21 — Escrever o README e validar em dois dispositivos** `P1` `documentation`
   - Entrega: instruções de instalação, execução, teste, rede local e limitações conhecidas; validação em dois aparelhos.
   - Aceite: outra pessoa consegue rodar seguindo o README; uma partida completa funciona em dois dispositivos na mesma rede.
+  - Validação: partida conferida em celular e computador em 12/12/2026, registrada na issue #62.
   - Depende: WEB-20.
 
 - [x] **WEB-22 — Gerar QR code para entrar na sala** `P3` `enhancement`
@@ -246,6 +247,17 @@ A entrega termina quando:
 - queda e retorno estiverem validados;
 - o README explicar como rodar e jogar;
 - não houver erros no console durante o fluxo principal.
+
+## Estado da entrega
+
+Em 12/12/2026, todas as tarefas `P1` estão concluídas. As verificações `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` passam; o `npm test` executou 109 testes. A validação em dois dispositivos foi registrada na issue #62.
+
+Continuam abertas, sem bloquear a entrega:
+
+- #34 (WEB-16): revisar acessibilidade e polimento visual.
+- #36 (WEB-18): escrever testes dos componentes principais.
+- #37 (WEB-19): criar o teste de ponta a ponta com dois navegadores.
+- #62: concluir a migração da interface para Tailwind CSS e shadcn/ui. A configuração e o tabuleiro já usam Tailwind; as telas ainda mantêm estilos inline.
 
 ## Conversão para issues
 
