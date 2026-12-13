@@ -323,6 +323,8 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex', 
     gap: '4px', 
     width: '100%',
+    maxWidth: '432px',
+    margin: '0 auto',
     boxSizing: 'border-box',
     backgroundColor: '#1e40af', 
     borderRadius: '8px', 
