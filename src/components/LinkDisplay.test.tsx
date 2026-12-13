@@ -28,6 +28,11 @@ describe('LinkDisplay', () => {
       `http://192.168.1.25${window.location.port ? `:${window.location.port}` : ''}/?room=ABCD`
     )
 
+    const qrContainer = container.querySelector('[role="img"]')
+    expect(qrContainer?.getAttribute('aria-label')).toContain('A B C D')
+    expect(qrContainer?.querySelector('svg')).not.toBeNull()
+    expect(container.textContent).toContain('Aponte a câmera de outro dispositivo para entrar na sala.')
+
     await act(async () => {
       root.unmount()
     })
