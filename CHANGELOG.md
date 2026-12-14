@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.1](https://github.com/eu-joao/connect-four-react/compare/v0.1.0...v0.1.1) (2026-12-14)
+
+
+### Documentação
+
+* adiciona diagramas e formaliza a linguagem ([4d63241](https://github.com/eu-joao/connect-four-react/commit/4d6324161236dd141d5540e477a7f447226b4e95))
+* documenta o projeto em docs/ ([53cd984](https://github.com/eu-joao/connect-four-react/commit/53cd9844e891f137a7d2042b971abe5c28572552))
+* documenta o projeto em docs/ ([5e0dfe1](https://github.com/eu-joao/connect-four-react/commit/5e0dfe191f171a29171755166171797edb5da9cd))
+
 ## 0.1.0 (2026-12-13)
 
 
