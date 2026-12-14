@@ -4,6 +4,8 @@ Lig 4 para navegador, com dois jogadores em dispositivos distintos na mesma rede
 
 Uma pessoa hospeda o servidor na própria máquina. A outra entra pelo link, pelo QR code ou pelo código da sala. Não é preciso conta nem banco de dados.
 
+A [documentação em `docs/`](docs/) apresenta o mapa do projeto e registra também o uso de agentes de IA em sua construção.
+
 ## Pré-requisitos
 
 - Node.js 22 ou superior
